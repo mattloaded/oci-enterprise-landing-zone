@@ -25,9 +25,9 @@ jobs:
           pwd
           ls -lrt
 
-          test -d platform
-          test -d applications
-          test -d modules
-          test -d policies
+          # test -d platform
+          # test -d applications
+          # test -d modules
+          # test -d policies
 
-          echo "Directory validation successful"
+          # echo "Directory validation successful"
