@@ -22,6 +22,8 @@ jobs:
         run: |
           echo "OCI Landing Zone POC"
           echo "Repository is ready"
+          pwd
+          ls -lrt
 
           test -d platform
           test -d applications
