@@ -42,3 +42,18 @@ terraform.rc
 # Optional: ignore plan files saved before destroying Terraform configuration
 # Uncomment the line below if you want to ignore planout files.
 # planout
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# OCI credentials
+.oci/
+oci_api_key.pem
+oci_api_key_public.pem
+config
+
+# Editor
+.vscode/
+'@ | Set-Content .gitignore
