@@ -1,0 +1,31 @@
+
+name: Landing Zone - Initial Validation
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify project structure
+        run: |
+          echo "OCI Landing Zone POC"
+          echo "Repository is ready"
+
+          test -d platform
+          test -d applications
+          test -d modules
+          test -d policies
+
+          echo "Directory validation successful"
