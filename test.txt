@@ -1,39 +1,28 @@
-=== REPOSITORY ===
-/e/workspace/oci-enterprise-landing-zone
-=== GIT STATUS ===
-?? CODEOWNERS
-?? docs/
-?? test.txt
-?? versions.yaml
-=== STRUCTURE ===
-./.git/HEAD
-./.git/config
-./.git/description
-./.git/hooks/applypatch-msg.sample
-./.git/hooks/commit-msg.sample
-./.git/hooks/fsmonitor-watchman.sample
-./.git/hooks/post-update.sample
-./.git/hooks/pre-applypatch.sample
-./.git/hooks/pre-commit.sample
-./.git/hooks/pre-merge-commit.sample
-./.git/hooks/pre-push.sample
-./.git/hooks/pre-rebase.sample
-./.git/hooks/pre-receive.sample
-./.git/hooks/prepare-commit-msg.sample
-./.git/hooks/push-to-checkout.sample
-./.git/hooks/sendemail-validate.sample
-./.git/hooks/update.sample
-./.git/index
-./.git/info/exclude
-./.git/logs/HEAD
-./.git/packed-refs
-./.github/workflows/hello.yml
-./.gitignore
-./CODEOWNERS
-./README.md
-./docs/IMPLEMENTATION-TRACKER.md
-./docs/adr/0001-repo-strategy.md
-./test.txt
-./versions.yaml
-=== BRANCH ===
-main
+===== PROJECT STRUCTURE =====
+.
+./config
+./config/_global
+./config/dev
+./config/nonprod
+./config/poc
+./config/prod
+./config/restricted
+./docs
+./docs/adr
+./modules
+./modules/application-lz
+./modules/governance
+./modules/iam-pipeline
+./modules/platform-lz
+./pipelines
+./scripts
+./stacks
+./stacks/00-bootstrap
+./stacks/10-core
+./stacks/20-governance
+./stacks/30-network-hub
+./stacks/40-platform
+./stacks/50-applications
+./stacks/60-iam
+./stacks/70-image-pipeline
+===== ORACLE SOURCE =====
