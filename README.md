@@ -1,7 +1,6 @@
 # oci-enterprise-landing-zone
 OCI Landing Zone
 
-@'
 # OCI Enterprise Landing Zone
 
 ## Objective
@@ -44,4 +43,3 @@ using Terraform, GitHub Actions and OCI-native governance.
 - Controlled deployments
 - Security scanning
 - Auditable infrastructure changes
-'@ | Set-Content README.md
