@@ -52,4 +52,3 @@ __pycache__/
 .oci/
 oci_api_key.pem
 oci_api_key_public.pem
-config
