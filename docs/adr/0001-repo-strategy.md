@@ -1,4 +1,3 @@
-
 # ADR-0001: Repository and Deployment Strategy
 
 - Status: Accepted for POC
@@ -31,7 +30,7 @@ Use a monorepo for the POC.
 
 The repository will contain:
 
-- `modules/`: reusable Terraform modules.
+- `modules/`: reusable OpenTofu modules.
 - `stacks/`: independently deployable infrastructure units.
 - `config/`: environment-specific configuration.
 - `pipelines/`: reusable CI/CD pipeline definitions.
@@ -64,6 +63,8 @@ If an upstream change is required:
    fork and document the patch.
 
 The upstream release must be upgraded deliberately after testing.
+The upstream source uses Terraform-compatible HCL; the project CLI
+for this implementation is OpenTofu (`tofu`).
 
 ## 4. Stack separation
 
@@ -183,7 +184,7 @@ State must be isolated by stack and environment.
 The backend decision is pending validation.
 
 OCI Object Storage is the preferred storage location for the
-initial design, but backend compatibility, locking, access
+initial design, but OpenTofu backend compatibility, locking, access
 controls, recovery and operational behavior must be tested.
 
 No state files may be committed to Git.
@@ -192,11 +193,11 @@ No state files may be committed to Git.
 
 The project will use multiple layers of validation:
 
-- Terraform formatting and validation.
+- OpenTofu formatting and validation.
 - Checkov infrastructure scanning.
 - OPA and Rego policy checks.
 - OCI-native governance and security services.
-- Reviewed Terraform plans.
+- Reviewed OpenTofu plans.
 - Protected deployment approvals.
 
 Passing static checks does not replace reviewing the actual
