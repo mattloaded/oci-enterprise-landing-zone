@@ -1,4 +1,3 @@
-
 # Central version and dependency manifest
 # Update this file whenever a tool or upstream dependency is upgraded.
 
@@ -12,11 +11,20 @@ cloud:
   provider_source: oracle/oci
 
 iac:
-  current_cli: terraform
-  terraform_constraint: ">= 1.6.0, < 2.0.0"
+  current_cli: opentofu
   opentofu:
-    adoption_status: pending_compatibility_validation
-    minimum_target_version: "1.7.0"
+    tested_version: "1.13.11"
+    upstream_root_constraint: ">= 1.4.0"
+    adoption_status: root_configuration_validated
+    validation_scope: >
+      Oracle Core Landing Zone v1.6.1 root configuration;
+      tofu init -backend=false -lockfile=readonly and tofu validate.
+      Backend and deployment behavior are not yet validated.
+    tested_oci_provider_version: "9.15.0"
+    provider_version_note: >
+      This version came from the local lockfile used in the clean
+      compatibility test copy. Do not treat it as an upstream-tag
+      pin until the v1.6.1 tag lockfile is independently confirmed.
 
 upstream:
   oracle_core_landing_zone:
@@ -40,7 +48,7 @@ state:
     preferred: oci_object_storage
     implementation_status: pending_validation
     notes: >
-      Validate backend compatibility, locking, state isolation,
+      Validate OpenTofu backend compatibility, locking, state isolation,
       authentication and recovery before production adoption.
 
 environments:

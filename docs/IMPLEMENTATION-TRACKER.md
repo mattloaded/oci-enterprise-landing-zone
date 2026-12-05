@@ -1,4 +1,3 @@
-
 # OCI Enterprise Landing Zone — Implementation Tracker
 
 ## 1. Project objective
@@ -22,7 +21,7 @@ The solution will provide:
 1. Reuse Oracle's upstream Core Landing Zone implementation.
 2. Pin upstream dependencies to a known release.
 3. Keep reusable modules separate from deployment stacks.
-4. Isolate Terraform state by stack and environment.
+4. Isolate OpenTofu state by stack and environment.
 5. Apply least privilege and separation of duties.
 6. Use environment-specific configuration rather than long-lived branches.
 7. Require plan review and explicit approval before infrastructure changes.
@@ -37,6 +36,7 @@ The solution will provide:
 - Environment configuration: `config/<environment>/`
 - Reusable components: `modules/`
 - Independent deployment units: `stacks/`
+- IaC CLI: OpenTofu
 - CI/CD: GitHub Actions
 - Upstream foundation: Oracle Core Landing Zone v1.6.1
 
@@ -78,20 +78,30 @@ Repository structure is complete, documented and clean.
 Status: VALIDATION
 
 - [x] Install Git and GitHub CLI workflow prerequisites.
-- [x] Install Terraform CLI.
+- [x] Install OpenTofu CLI (tested: v1.13.11).
 - [x] Configure OCI CLI.
 - [x] Configure OCI API-key authentication for local administration.
 - [x] Clone Oracle Core Landing Zone.
 - [x] Check out Oracle Core Landing Zone v1.6.1.
-- [x] Run Terraform initialization without backend.
-- [x] Run Terraform validation successfully.
-- [ ] Record exact local tool versions.
+- [x] Run OpenTofu initialization without backend in a clean temporary copy.
+- [x] Run OpenTofu validation successfully.
+- [ ] Record exact local OCI CLI and supporting tool versions.
 - [ ] Integrate pinned upstream source into the project.
 - [ ] Validate module inputs and outputs.
 - [ ] Establish repeatable dependency initialization.
 
+OpenTofu compatibility evidence:
+
+- OpenTofu: `1.13.11`, Windows amd64.
+- Upstream root requirement: `>= 1.4.0`.
+- OCI provider: `9.15.0` from the local lockfile copied into the test copy; upstream-tag lockfile provenance remains to be confirmed.
+- Initialization: `tofu init -backend=false -lockfile=readonly` — successful after enabling Git for Windows long paths (`core.longpaths=true`).
+- Validation: `tofu validate` — successful.
+- Scope limitation: This verifies root-configuration initialization and validation only. It does not verify remote backend behavior, tenancy-specific planning, OCI deployment, CI authentication or production readiness.
+
 Exit criteria:
-The project consumes a pinned and validated Oracle implementation.
+The project consumes a pinned and validated Oracle implementation
+through the selected OpenTofu CLI.
 
 ### Phase 2 — Bootstrap and state management
 
@@ -149,7 +159,7 @@ Tasks:
 - [ ] Review NSGs and security lists.
 - [ ] Verify spoke isolation.
 - [ ] Verify absence of unintended internet routes.
-- [ ] Review Terraform plan.
+- [ ] Review OpenTofu plan.
 - [ ] Deploy only after explicit approval.
 - [ ] Verify deployed OCI resources.
 
@@ -244,7 +254,7 @@ for supported workload provisioning workflows.
 Status: NOT STARTED
 
 - [ ] Implement GitHub Actions validation.
-- [ ] Implement formatting and validation checks.
+- [ ] Implement OpenTofu formatting and validation checks.
 - [ ] Implement Checkov and policy checks.
 - [ ] Implement plan generation and review.
 - [ ] Implement protected deployment environments.
@@ -275,9 +285,9 @@ Items still under design or validation must be identified accordingly.
 ## 6. Deployment safety
 
 - Never commit OCI credentials or private keys.
-- Never commit Terraform state.
-- Review every Terraform plan before deployment.
-- Do not run Terraform apply without explicit approval.
+- Never commit OpenTofu state.
+- Review every OpenTofu plan before deployment.
+- Do not run `tofu apply` without explicit approval.
 - Validate route tables, DRG attachments and NSG rules.
 - Keep POC and production configuration separate.
 - Record significant architecture decisions in docs/adr/.
@@ -287,3 +297,4 @@ Items still under design or validation must be identified accordingly.
 | Date | Change |
 |------|--------|
 | 2026-12-05 | Established consolidated implementation roadmap and repository strategy |
+| 2026-12-05 | Recorded successful OpenTofu 1.13.11 initialization and validation of Oracle Core Landing Zone v1.6.1 root configuration |
