@@ -1,0 +1,32 @@
+# Hub deployment topology
+hub_deployment_option = "VCN or on-premises connectivity routing through DMZ VCN with Network Virtual Appliance (DRG and DMZ VCN will be created)"
+
+# Hub network
+hub_vcn_cidrs = ["10.10.0.0/16"]
+
+# Do not enable internet ingress
+hub_vcn_enable_internet_gateway = false
+hub_vcn_external_allowed_cidrs_into_web_tier = []
+
+# Do not deploy a jump host
+add_hub_vcn_jumphost_subnet = false
+deploy_bastion_jump_host = false
+deploy_bastion_service = false
+
+# Do not enable unrestricted cross-VCN NSGs
+enable_cross_vcn_constrained_nsgs = true
+enable_cross_vcn_open_nsg = false
+
+# Application VCN 1: App-Dev
+add_tt_vcn1 = true
+tt_vcn1_cidrs = ["10.20.0.0/16"]
+tt_vcn1_attach_to_drg = true
+
+# Application VCN 2: App-Test
+add_tt_vcn2 = true
+tt_vcn2_cidrs = ["10.30.0.0/16"]
+tt_vcn2_attach_to_drg = true
+
+# Do not deploy Bastion subnets in application VCNs
+deploy_tt_vcn1_bastion_subnet = false
+deploy_tt_vcn2_bastion_subnet = false
