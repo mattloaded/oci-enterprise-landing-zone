@@ -1,0 +1,51 @@
+
+# Central version and dependency manifest
+# Update this file whenever a tool or upstream dependency is upgraded.
+
+project:
+  name: oci-enterprise-landing-zone
+  version: "0.1.0"
+  status: poc
+
+cloud:
+  provider: oracle-cloud-infrastructure
+  provider_source: oracle/oci
+
+iac:
+  current_cli: terraform
+  terraform_constraint: ">= 1.6.0, < 2.0.0"
+  opentofu:
+    adoption_status: pending_compatibility_validation
+    minimum_target_version: "1.7.0"
+
+upstream:
+  oracle_core_landing_zone:
+    repository: https://github.com/oci-landing-zones/terraform-oci-core-landingzone
+    ref: "v1.6.1"
+    integration: pinned_upstream_source
+    modification_policy: do_not_modify_upstream_in_place
+
+ci_cd:
+  platform: github-actions
+  workflow_directory: .github/workflows
+
+security:
+  iac_scanner: checkov
+  policy_as_code:
+    engine: opa
+    policy_language: rego
+
+state:
+  backend:
+    preferred: oci_object_storage
+    implementation_status: pending_validation
+    notes: >
+      Validate backend compatibility, locking, state isolation,
+      authentication and recovery before production adoption.
+
+environments:
+  - poc
+  - dev
+  - nonprod
+  - prod
+  - restricted

@@ -1,0 +1,289 @@
+
+# OCI Enterprise Landing Zone — Implementation Tracker
+
+## 1. Project objective
+
+Build a reusable OCI Enterprise Landing Zone using Oracle's
+Core Landing Zone implementation as the foundation.
+
+The solution will provide:
+
+- Standardized OCI tenancy and compartment foundations
+- Isolated hub-and-spoke networking
+- Centralized governance and security controls
+- Platform and application landing zones
+- Centralized IAM and identity lifecycle automation
+- Golden Image Factory for approved hardened images
+- Git-based Infrastructure as Code and CI/CD
+- Policy as Code and automated security validation
+
+## 2. Project principles
+
+1. Reuse Oracle's upstream Core Landing Zone implementation.
+2. Pin upstream dependencies to a known release.
+3. Keep reusable modules separate from deployment stacks.
+4. Isolate Terraform state by stack and environment.
+5. Apply least privilege and separation of duties.
+6. Use environment-specific configuration rather than long-lived branches.
+7. Require plan review and explicit approval before infrastructure changes.
+8. Do not store credentials, private keys or state files in Git.
+9. Distinguish implemented capabilities from planned capabilities.
+
+## 3. Repository strategy
+
+- Repository: `oci-enterprise-landing-zone`
+- Default branch: `main`
+- Deployment model: Monorepo for POC
+- Environment configuration: `config/<environment>/`
+- Reusable components: `modules/`
+- Independent deployment units: `stacks/`
+- CI/CD: GitHub Actions
+- Upstream foundation: Oracle Core Landing Zone v1.6.1
+
+Future production repositories may be separated from this monorepo
+after the POC architecture and module boundaries are stable.
+
+## 4. Implementation status
+
+Status definitions:
+
+- NOT STARTED: Work has not begun.
+- IN PROGRESS: Implementation is underway.
+- BLOCKED: Waiting for a dependency or decision.
+- VALIDATION: Implementation exists but requires verification.
+- COMPLETED: Implementation and verification are complete.
+- DEFERRED: Intentionally postponed.
+
+### Phase 0 — Repository foundation
+
+Status: IN PROGRESS
+
+- [x] Create GitHub repository.
+- [x] Establish main branch.
+- [x] Create initial README.
+- [x] Establish repository folder structure.
+- [ ] Complete versions.yaml.
+- [ ] Complete CODEOWNERS.
+- [ ] Complete repository strategy ADR.
+- [ ] Complete implementation tracker.
+- [ ] Validate .gitignore.
+- [ ] Remove temporary diagnostic files.
+- [ ] Commit and push the clean repository baseline.
+
+Exit criteria:
+Repository structure is complete, documented and clean.
+
+### Phase 1 — Toolchain and upstream integration
+
+Status: VALIDATION
+
+- [x] Install Git and GitHub CLI workflow prerequisites.
+- [x] Install Terraform CLI.
+- [x] Configure OCI CLI.
+- [x] Configure OCI API-key authentication for local administration.
+- [x] Clone Oracle Core Landing Zone.
+- [x] Check out Oracle Core Landing Zone v1.6.1.
+- [x] Run Terraform initialization without backend.
+- [x] Run Terraform validation successfully.
+- [ ] Record exact local tool versions.
+- [ ] Integrate pinned upstream source into the project.
+- [ ] Validate module inputs and outputs.
+- [ ] Establish repeatable dependency initialization.
+
+Exit criteria:
+The project consumes a pinned and validated Oracle implementation.
+
+### Phase 2 — Bootstrap and state management
+
+Status: NOT STARTED
+
+- [ ] Define bootstrap architecture.
+- [ ] Define state storage and access model.
+- [ ] Define state isolation by stack and environment.
+- [ ] Define CI identity and authentication model.
+- [ ] Evaluate OCI Workload Identity Federation.
+- [ ] Implement local bootstrap workflow.
+- [ ] Validate state recovery and access restrictions.
+
+Exit criteria:
+A secure and repeatable bootstrap process is available.
+
+### Phase 3 — Core landing zone
+
+Status: NOT STARTED
+
+- [ ] Create POC compartment hierarchy.
+- [ ] Define platform and application compartments.
+- [ ] Configure core IAM foundations.
+- [ ] Configure baseline tagging.
+- [ ] Configure core governance controls.
+- [ ] Validate policies and permissions.
+
+Exit criteria:
+Core tenancy foundations are deployed and verified.
+
+### Phase 4 — Hub-and-spoke networking
+
+Status: NOT STARTED
+
+Target topology:
+
+- Hub VCN: 10.10.0.0/16
+- App-Dev VCN: 10.20.0.0/16
+- App-Test VCN: 10.30.0.0/16
+- New POC-owned DRG
+- Hub and spoke DRG attachments
+- Private web, application and database subnets
+- Service Gateway connectivity
+- No public ingress
+- No firewall/NVA in the initial POC
+- No Bastion or jump host in the initial POC
+
+Tasks:
+
+- [ ] Configure hub VCN.
+- [ ] Configure DRG and attachments.
+- [ ] Configure App-Dev VCN.
+- [ ] Configure App-Test VCN.
+- [ ] Review DRG route distributions and route tables.
+- [ ] Review NSGs and security lists.
+- [ ] Verify spoke isolation.
+- [ ] Verify absence of unintended internet routes.
+- [ ] Review Terraform plan.
+- [ ] Deploy only after explicit approval.
+- [ ] Verify deployed OCI resources.
+
+Exit criteria:
+The isolated network topology is deployed and its
+routing and security behavior is verified.
+
+### Phase 5 — Governance and security
+
+Status: NOT STARTED
+
+- [ ] Define tenancy-level governance.
+- [ ] Define environment-level governance.
+- [ ] Define restricted workload governance.
+- [ ] Implement tagging standards.
+- [ ] Implement quota guardrails.
+- [ ] Implement OCI policies.
+- [ ] Evaluate Cloud Guard configuration.
+- [ ] Evaluate Security Zones for restricted workloads.
+- [ ] Integrate OPA and Rego policy checks.
+- [ ] Integrate Checkov scanning.
+
+Exit criteria:
+Governance policies are documented, tested and enforced
+at the intended hierarchy levels.
+
+### Phase 6 — Platform landing zone
+
+Status: NOT STARTED
+
+- [ ] Define platform service boundaries.
+- [ ] Define shared platform compartments.
+- [ ] Define centralized logging architecture.
+- [ ] Define monitoring and alerting architecture.
+- [ ] Define shared security services.
+- [ ] Define reusable platform modules.
+- [ ] Validate platform deployment workflow.
+
+Exit criteria:
+A repeatable platform landing zone deployment is available.
+
+### Phase 7 — Application landing zone
+
+Status: NOT STARTED
+
+- [ ] Define application onboarding model.
+- [ ] Define application compartment structure.
+- [ ] Define application IAM boundaries.
+- [ ] Define application network attachment model.
+- [ ] Define application-specific governance.
+- [ ] Define reusable application templates.
+- [ ] Validate application onboarding.
+
+Exit criteria:
+Applications can be onboarded through a standardized process.
+
+### Phase 8 — Centralized IAM pipeline
+
+Status: NOT STARTED
+
+- [ ] Define identity lifecycle workflow.
+- [ ] Define groups and dynamic groups.
+- [ ] Define compartment-level access boundaries.
+- [ ] Define policy templates.
+- [ ] Define approval workflow.
+- [ ] Automate policy deployment.
+- [ ] Implement IAM validation and audit evidence.
+
+Exit criteria:
+IAM changes are controlled, reviewed and auditable.
+
+### Phase 9 — Golden Image Factory
+
+Status: NOT STARTED
+
+- [ ] Define approved image catalogue.
+- [ ] Define image hardening baseline.
+- [ ] Define image build pipeline.
+- [ ] Define vulnerability scanning.
+- [ ] Define image compliance checks.
+- [ ] Define image approval and publication workflow.
+- [ ] Define approved image OCID distribution.
+- [ ] Restrict workload provisioning to approved images.
+- [ ] Define image patching and retirement lifecycle.
+
+Exit criteria:
+Only approved and validated images are available
+for supported workload provisioning workflows.
+
+### Phase 10 — CI/CD and production readiness
+
+Status: NOT STARTED
+
+- [ ] Implement GitHub Actions validation.
+- [ ] Implement formatting and validation checks.
+- [ ] Implement Checkov and policy checks.
+- [ ] Implement plan generation and review.
+- [ ] Implement protected deployment environments.
+- [ ] Implement short-lived OCI CI authentication.
+- [ ] Validate state security and recovery.
+- [ ] Document operational procedures.
+- [ ] Complete architecture and security documentation.
+
+Exit criteria:
+The deployment lifecycle is repeatable, controlled and auditable.
+
+## 5. Monday demonstration scope
+
+The initial demonstration should focus on:
+
+1. Repository structure and architecture.
+2. Oracle Core Landing Zone integration.
+3. POC compartment and network design.
+4. Hub-and-spoke isolation approach.
+5. Governance and security design.
+6. CI/CD validation workflow.
+7. Golden Image Factory architecture.
+8. Roadmap towards production readiness.
+
+Only verified capabilities should be presented as implemented.
+Items still under design or validation must be identified accordingly.
+
+## 6. Deployment safety
+
+- Never commit OCI credentials or private keys.
+- Never commit Terraform state.
+- Review every Terraform plan before deployment.
+- Do not run Terraform apply without explicit approval.
+- Validate route tables, DRG attachments and NSG rules.
+- Keep POC and production configuration separate.
+- Record significant architecture decisions in docs/adr/.
+
+## 7. Change log
+
+| Date | Change |
+|------|--------|
+| 2026-12-05 | Established consolidated implementation roadmap and repository strategy |

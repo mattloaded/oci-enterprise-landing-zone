@@ -1,0 +1,19 @@
+
+# Default owner for all files
+* @maheshsawant
+
+# Architecture and governance
+/docs/ @maheshsawant
+/config/ @maheshsawant
+
+# Infrastructure and reusable modules
+/modules/ @maheshsawant
+/stacks/ @maheshsawant
+
+# CI/CD and automation
+/.github/ @maheshsawant
+/pipelines/ @maheshsawant
+/scripts/ @maheshsawant
+
+# Version and dependency management
+/versions.yaml @maheshsawant
