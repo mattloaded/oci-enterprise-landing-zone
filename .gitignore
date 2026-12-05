@@ -52,3 +52,24 @@ __pycache__/
 .oci/
 oci_api_key.pem
 oci_api_key_public.pem
+
+# Terraform plan files
+*.tfplan
+tfplan
+plan.out
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db
