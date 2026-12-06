@@ -1,0 +1,9 @@
+
+tenancy_ocid         = "ocid1.tenancy.oc1..REPLACE_ME"
+user_ocid            = "ocid1.user.oc1..REPLACE_ME"
+fingerprint          = "REPLACE_ME"
+private_key_path     = "C:/Users/REPLACE_ME/.oci/oci_api_key.pem"
+private_key_password = ""
+
+region        = "REPLACE_WITH_YOUR_REGION"
+service_label = "ocipoc"

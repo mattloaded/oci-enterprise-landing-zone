@@ -1,32 +1,80 @@
-# Hub deployment topology
-hub_deployment_option = "VCN or on-premises connectivity routing through DMZ VCN with Network Virtual Appliance (DRG and DMZ VCN will be created)"
 
-# Hub network
+# ============================================================
+# OCI Core Landing Zone v1.6.1
+# POC Network Configuration
+# OpenTofu
+# ============================================================
+
+# ------------------------------------------------------------
+# Network provisioning
+# ------------------------------------------------------------
+
+define_net = true
+
+# Option 3:
+# VCN or on-premises connectivity routing through DMZ VCN
+# with Network Virtual Appliance (DRG and DMZ VCN created).
+#
+# We intentionally disable the NVA for this initial POC.
+hub_deployment_option = "3"
+
+# ------------------------------------------------------------
+# Hub VCN
+# ------------------------------------------------------------
+
 hub_vcn_cidrs = ["10.10.0.0/16"]
 
-# Do not enable internet ingress
+# No firewall / NVA deployment
+hub_vcn_deploy_net_appliance_option = "Don't deploy any network firewall at this time"
+
+# No Internet Gateway
 hub_vcn_enable_internet_gateway = false
+
+# Private Hub web subnet
+hub_vcn_web_subnet_is_private = true
 hub_vcn_external_allowed_cidrs_into_web_tier = []
 
-# Do not deploy a jump host
+# ------------------------------------------------------------
+# Hub VCN Bastion / Jump Host
+# ------------------------------------------------------------
+
 add_hub_vcn_jumphost_subnet = false
 deploy_bastion_jump_host = false
 deploy_bastion_service = false
 
-# Do not enable unrestricted cross-VCN NSGs
+# ------------------------------------------------------------
+# Cross-VCN security groups
+# ------------------------------------------------------------
+
 enable_cross_vcn_constrained_nsgs = true
 enable_cross_vcn_open_nsg = false
 
-# Application VCN 1: App-Dev
+# ------------------------------------------------------------
+# App-Dev VCN (TT-VCN-1)
+# ------------------------------------------------------------
+
 add_tt_vcn1 = true
 tt_vcn1_cidrs = ["10.20.0.0/16"]
 tt_vcn1_attach_to_drg = true
 
-# Application VCN 2: App-Test
+# Private web subnet; app and database subnets are private
+tt_vcn1_web_subnet_is_private = true
+tt_vcn1_external_allowed_cidrs_into_web_tier = []
+
+# No Bastion subnet
+deploy_tt_vcn1_bastion_subnet = false
+
+# ------------------------------------------------------------
+# App-Test VCN (TT-VCN-2)
+# ------------------------------------------------------------
+
 add_tt_vcn2 = true
 tt_vcn2_cidrs = ["10.30.0.0/16"]
 tt_vcn2_attach_to_drg = true
 
-# Do not deploy Bastion subnets in application VCNs
-deploy_tt_vcn1_bastion_subnet = false
+# Private web subnet; app and database subnets are private
+tt_vcn2_web_subnet_is_private = true
+tt_vcn2_external_allowed_cidrs_into_web_tier = []
+
+# No Bastion subnet
 deploy_tt_vcn2_bastion_subnet = false
