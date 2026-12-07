@@ -20,6 +20,12 @@ variable "vcn_cidr" {
   default     = "10.10.0.0/16"
 }
 
+variable "spoke_cidrs" {
+  description = "CIDR ranges reachable through the DRG, used for NAT Gateway return routing."
+  type        = list(string)
+  default     = []
+}
+
 variable "freeform_tags" {
   description = "Tags applied to Hub resources."
   type        = map(string)
