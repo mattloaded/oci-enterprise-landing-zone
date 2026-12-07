@@ -19,11 +19,32 @@ resource "oci_core_vcn" "this" {
   freeform_tags  = var.freeform_tags
 }
 
+# The NAT Gateway uses this route table for forwarding translated traffic
+# back toward the originating spoke CIDRs through the DRG.
+resource "oci_core_route_table" "nat_egress" {
+  compartment_id = var.compartment_id
+  vcn_id         = oci_core_vcn.this.id
+  display_name   = "${var.name}-nat-egress-rt"
+
+  dynamic "route_rules" {
+    for_each = var.spoke_cidrs
+    content {
+      destination       = route_rules.value
+      destination_type  = "CIDR_BLOCK"
+      network_entity_id = var.drg_id
+      description       = "Return traffic to spoke through the DRG"
+    }
+  }
+
+  freeform_tags = var.freeform_tags
+}
+
 resource "oci_core_nat_gateway" "this" {
   compartment_id = var.compartment_id
   vcn_id         = oci_core_vcn.this.id
   display_name   = "${var.name}-nat-gateway"
   block_traffic  = false
+  route_table_id = oci_core_route_table.nat_egress.id
   freeform_tags  = var.freeform_tags
 }
 
