@@ -25,9 +25,56 @@ resource "oci_core_security_list" "private" {
   vcn_id         = oci_core_vcn.this.id
   display_name   = "${var.name}-private-default"
 
-  #   ingress_security_rules = []
-  #   egress_security_rules  = []
+  # Allow private application tiers to access public HTTP endpoints
+  # through the centralized Hub NAT Gateway.
+  egress_security_rules {
+    destination      = "0.0.0.0/0"
+    destination_type = "CIDR_BLOCK"
+    protocol         = "6"
 
+    tcp_options {
+      min = 80
+      max = 80
+    }
+    description = "Outbound HTTP through centralized Hub egress"
+  }
+
+  egress_security_rules {
+    destination      = "0.0.0.0/0"
+    destination_type = "CIDR_BLOCK"
+    protocol         = "6"
+
+    tcp_options {
+      min = 443
+      max = 443
+    }
+    description = "Outbound HTTPS through centralized Hub egress"
+  }
+
+  # OCI VCN DNS resolver.
+  egress_security_rules {
+    destination      = "169.254.169.254/32"
+    destination_type = "CIDR_BLOCK"
+    protocol         = "17"
+
+    udp_options {
+      min = 53
+      max = 53
+    }
+    description = "DNS queries to OCI VCN resolver over UDP"
+  }
+
+  egress_security_rules {
+    destination      = "169.254.169.254/32"
+    destination_type = "CIDR_BLOCK"
+    protocol         = "6"
+
+    tcp_options {
+      min = 53
+      max = 53
+    }
+    description = "DNS queries to OCI VCN resolver over TCP"
+  }
   freeform_tags = var.freeform_tags
 }
 
