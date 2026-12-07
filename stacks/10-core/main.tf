@@ -22,7 +22,7 @@ module "core_lz" {
 
   define_net = true
 
-  # DRG-only connectivity. Does not create a Hub VCN or NVA.
+  # Core LZ creates the DRG; the custom Hub LZ module creates the Hub VCN.
   hub_deployment_option = "VCN or on-premises connectivity routing via DRG (DRG will be created)"
 
   #   # First application environment
@@ -88,8 +88,8 @@ module "application_lz" {
   source = "../../modules/application-lz"
 
   compartment_id = module.core_lz.compartments["NETWORK-CMP"].id
-  drg_id                 = module.core_lz.dynamic_routing_gateways["HUB-DRG"].id
-  hub_drg_attachment_id  = module.hub_lz.drg_attachment_id
+  drg_id                = module.core_lz.dynamic_routing_gateways["HUB-DRG"].id
+  hub_drg_attachment_id = module.hub_lz.drg_attachment_id
 
   name     = "App-Dev"
   vcn_cidr = "10.20.0.0/16"
@@ -107,4 +107,9 @@ module "application_lz" {
 output "application_lz" {
   description = "Application Landing Zone network resources."
   value       = module.application_lz
+}
+
+output "hub_lz" {
+  description = "Centralized Hub Landing Zone network resources."
+  value       = module.hub_lz
 }
