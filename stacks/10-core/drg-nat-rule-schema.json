@@ -1,0 +1,73 @@
+﻿{
+    "version":  0,
+    "block":  {
+                  "attributes":  {
+                                     "drg_nat_policy_id":  {
+                                                               "type":  "string",
+                                                               "description_kind":  "plain",
+                                                               "required":  true
+                                                           },
+                                     "drg_nat_rule_priority":  {
+                                                                   "type":  "number",
+                                                                   "description_kind":  "plain",
+                                                                   "required":  true
+                                                               },
+                                     "id":  {
+                                                "type":  "string",
+                                                "description_kind":  "plain",
+                                                "optional":  true,
+                                                "computed":  true
+                                            },
+                                     "original_destination":  {
+                                                                  "type":  "string",
+                                                                  "description_kind":  "plain",
+                                                                  "optional":  true,
+                                                                  "computed":  true
+                                                              },
+                                     "original_source":  {
+                                                             "type":  "string",
+                                                             "description_kind":  "plain",
+                                                             "optional":  true,
+                                                             "computed":  true
+                                                         },
+                                     "translated_destination":  {
+                                                                    "type":  "string",
+                                                                    "description_kind":  "plain",
+                                                                    "optional":  true,
+                                                                    "computed":  true
+                                                                },
+                                     "translated_source":  {
+                                                               "type":  "string",
+                                                               "description_kind":  "plain",
+                                                               "optional":  true,
+                                                               "computed":  true
+                                                           }
+                                 },
+                  "block_types":  {
+                                      "timeouts":  {
+                                                       "nesting_mode":  "single",
+                                                       "block":  {
+                                                                     "attributes":  {
+                                                                                        "create":  {
+                                                                                                       "type":  "string",
+                                                                                                       "description_kind":  "plain",
+                                                                                                       "optional":  true
+                                                                                                   },
+                                                                                        "delete":  {
+                                                                                                       "type":  "string",
+                                                                                                       "description_kind":  "plain",
+                                                                                                       "optional":  true
+                                                                                                   },
+                                                                                        "update":  {
+                                                                                                       "type":  "string",
+                                                                                                       "description_kind":  "plain",
+                                                                                                       "optional":  true
+                                                                                                   }
+                                                                                    },
+                                                                     "description_kind":  "plain"
+                                                                 }
+                                                   }
+                                  },
+                  "description_kind":  "plain"
+              }
+}

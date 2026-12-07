@@ -1,0 +1,189 @@
+﻿{
+    "version":  0,
+    "block":  {
+                  "attributes":  {
+                                     "compartment_id":  {
+                                                            "type":  "string",
+                                                            "description_kind":  "plain",
+                                                            "computed":  true
+                                                        },
+                                     "defined_tags":  {
+                                                          "type":  [
+                                                                       "map",
+                                                                       "string"
+                                                                   ],
+                                                          "description_kind":  "plain",
+                                                          "optional":  true,
+                                                          "computed":  true
+                                                      },
+                                     "display_name":  {
+                                                          "type":  "string",
+                                                          "description_kind":  "plain",
+                                                          "optional":  true,
+                                                          "computed":  true
+                                                      },
+                                     "does_preserve_original_routes_with_nat":  {
+                                                                                    "type":  "bool",
+                                                                                    "description_kind":  "plain",
+                                                                                    "optional":  true,
+                                                                                    "computed":  true
+                                                                                },
+                                     "drg_id":  {
+                                                    "type":  "string",
+                                                    "description_kind":  "plain",
+                                                    "required":  true
+                                                },
+                                     "drg_nat_policy_id":  {
+                                                               "type":  "string",
+                                                               "description_kind":  "plain",
+                                                               "optional":  true,
+                                                               "computed":  true
+                                                           },
+                                     "drg_route_table_id":  {
+                                                                "type":  "string",
+                                                                "description_kind":  "plain",
+                                                                "optional":  true,
+                                                                "computed":  true
+                                                            },
+                                     "export_drg_route_distribution_id":  {
+                                                                              "type":  "string",
+                                                                              "description_kind":  "plain",
+                                                                              "optional":  true,
+                                                                              "computed":  true
+                                                                          },
+                                     "freeform_tags":  {
+                                                           "type":  [
+                                                                        "map",
+                                                                        "string"
+                                                                    ],
+                                                           "description_kind":  "plain",
+                                                           "optional":  true,
+                                                           "computed":  true
+                                                       },
+                                     "id":  {
+                                                "type":  "string",
+                                                "description_kind":  "plain",
+                                                "optional":  true,
+                                                "computed":  true
+                                            },
+                                     "is_cross_tenancy":  {
+                                                              "type":  "bool",
+                                                              "description_kind":  "plain",
+                                                              "computed":  true
+                                                          },
+                                     "remove_drg_nat_policy_trigger":  {
+                                                                           "type":  "bool",
+                                                                           "description_kind":  "plain",
+                                                                           "optional":  true
+                                                                       },
+                                     "remove_export_drg_route_distribution_trigger":  {
+                                                                                          "type":  "bool",
+                                                                                          "description_kind":  "plain",
+                                                                                          "optional":  true
+                                                                                      },
+                                     "route_table_id":  {
+                                                            "type":  "string",
+                                                            "description_kind":  "plain",
+                                                            "optional":  true,
+                                                            "computed":  true
+                                                        },
+                                     "state":  {
+                                                   "type":  "string",
+                                                   "description_kind":  "plain",
+                                                   "computed":  true
+                                               },
+                                     "time_created":  {
+                                                          "type":  "string",
+                                                          "description_kind":  "plain",
+                                                          "computed":  true
+                                                      },
+                                     "vcn_id":  {
+                                                    "type":  "string",
+                                                    "description_kind":  "plain",
+                                                    "optional":  true,
+                                                    "computed":  true
+                                                }
+                                 },
+                  "block_types":  {
+                                      "network_details":  {
+                                                              "nesting_mode":  "list",
+                                                              "block":  {
+                                                                            "attributes":  {
+                                                                                               "id":  {
+                                                                                                          "type":  "string",
+                                                                                                          "description_kind":  "plain",
+                                                                                                          "optional":  true,
+                                                                                                          "computed":  true
+                                                                                                      },
+                                                                                               "ids":  {
+                                                                                                           "type":  [
+                                                                                                                        "list",
+                                                                                                                        "string"
+                                                                                                                    ],
+                                                                                                           "description_kind":  "plain",
+                                                                                                           "computed":  true
+                                                                                                       },
+                                                                                               "ipsec_connection_id":  {
+                                                                                                                           "type":  "string",
+                                                                                                                           "description_kind":  "plain",
+                                                                                                                           "computed":  true
+                                                                                                                       },
+                                                                                               "route_table_id":  {
+                                                                                                                      "type":  "string",
+                                                                                                                      "description_kind":  "plain",
+                                                                                                                      "optional":  true,
+                                                                                                                      "computed":  true
+                                                                                                                  },
+                                                                                               "transport_attachment_id":  {
+                                                                                                                               "type":  "string",
+                                                                                                                               "description_kind":  "plain",
+                                                                                                                               "computed":  true
+                                                                                                                           },
+                                                                                               "transport_only_mode":  {
+                                                                                                                           "type":  "bool",
+                                                                                                                           "description_kind":  "plain",
+                                                                                                                           "computed":  true
+                                                                                                                       },
+                                                                                               "type":  {
+                                                                                                            "type":  "string",
+                                                                                                            "description_kind":  "plain",
+                                                                                                            "required":  true
+                                                                                                        },
+                                                                                               "vcn_route_type":  {
+                                                                                                                      "type":  "string",
+                                                                                                                      "description_kind":  "plain",
+                                                                                                                      "optional":  true,
+                                                                                                                      "computed":  true
+                                                                                                                  }
+                                                                                           },
+                                                                            "description_kind":  "plain"
+                                                                        },
+                                                              "max_items":  1
+                                                          },
+                                      "timeouts":  {
+                                                       "nesting_mode":  "single",
+                                                       "block":  {
+                                                                     "attributes":  {
+                                                                                        "create":  {
+                                                                                                       "type":  "string",
+                                                                                                       "description_kind":  "plain",
+                                                                                                       "optional":  true
+                                                                                                   },
+                                                                                        "delete":  {
+                                                                                                       "type":  "string",
+                                                                                                       "description_kind":  "plain",
+                                                                                                       "optional":  true
+                                                                                                   },
+                                                                                        "update":  {
+                                                                                                       "type":  "string",
+                                                                                                       "description_kind":  "plain",
+                                                                                                       "optional":  true
+                                                                                                   }
+                                                                                    },
+                                                                     "description_kind":  "plain"
+                                                                 }
+                                                   }
+                                  },
+                  "description_kind":  "plain"
+              }
+}
