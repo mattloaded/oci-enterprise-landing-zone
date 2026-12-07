@@ -74,8 +74,9 @@ module "hub_lz" {
   compartment_id = module.core_lz.compartments["NETWORK-CMP"].id
   drg_id         = module.core_lz.dynamic_routing_gateways["HUB-DRG"].id
 
-  name     = "Network-Hub"
-  vcn_cidr = "10.10.0.0/16"
+  name        = "Network-Hub"
+  vcn_cidr    = "10.10.0.0/16"
+  spoke_cidrs = ["10.20.0.0/16"]
 
   freeform_tags = {
     Environment = "Shared"
