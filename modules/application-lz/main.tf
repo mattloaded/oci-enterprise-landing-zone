@@ -54,6 +54,13 @@ resource "oci_core_route_table" "web" {
     network_entity_id = oci_core_service_gateway.this.id
   }
 
+  route_rules {
+    destination       = "0.0.0.0/0"
+    destination_type  = "CIDR_BLOCK"
+    network_entity_id = var.drg_id
+    description       = "Send Internet-bound traffic to the centralized Hub through the DRG"
+  }
+
   freeform_tags = var.freeform_tags
 }
 
@@ -226,6 +233,13 @@ resource "oci_core_network_security_group_security_rule" "db_from_app" {
 resource "oci_core_drg_route_table" "this" {
   drg_id       = var.drg_id
   display_name = "${var.name}-drg-route-table"
+}
+
+resource "oci_core_drg_route_table_route_rule" "default_to_hub" {
+  drg_route_table_id         = oci_core_drg_route_table.this.id
+  destination                = "0.0.0.0/0"
+  destination_type           = "CIDR_BLOCK"
+  next_hop_drg_attachment_id = var.hub_drg_attachment_id
 }
 
 resource "oci_core_drg_attachment" "this" {
