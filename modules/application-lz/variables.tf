@@ -8,6 +8,11 @@ variable "drg_id" {
   type        = string
 }
 
+variable "hub_drg_attachment_id" {
+  description = "Hub VCN DRG attachment OCID used as the centralized egress next hop."
+  type        = string
+}
+
 variable "name" {
   description = "Application environment name."
   type        = string
