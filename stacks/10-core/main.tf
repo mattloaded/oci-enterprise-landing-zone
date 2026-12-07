@@ -68,11 +68,28 @@ output "landing_zone_release" {
   value       = module.core_lz.release
 }
 
+module "hub_lz" {
+  source = "../../modules/hub-lz"
+
+  compartment_id = module.core_lz.compartments["NETWORK-CMP"].id
+  drg_id         = module.core_lz.dynamic_routing_gateways["HUB-DRG"].id
+
+  name     = "Network-Hub"
+  vcn_cidr = "10.10.0.0/16"
+
+  freeform_tags = {
+    Environment = "Shared"
+    ManagedBy   = "OpenTofu"
+    Layer       = "Hub-LZ"
+  }
+}
+
 module "application_lz" {
   source = "../../modules/application-lz"
 
   compartment_id = module.core_lz.compartments["NETWORK-CMP"].id
-  drg_id         = module.core_lz.dynamic_routing_gateways["HUB-DRG"].id
+  drg_id                 = module.core_lz.dynamic_routing_gateways["HUB-DRG"].id
+  hub_drg_attachment_id  = module.hub_lz.drg_attachment_id
 
   name     = "App-Dev"
   vcn_cidr = "10.20.0.0/16"
