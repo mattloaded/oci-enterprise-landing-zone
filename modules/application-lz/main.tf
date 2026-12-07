@@ -61,12 +61,7 @@ resource "oci_core_route_table" "web" {
     description       = "Send Internet-bound traffic to the centralized Hub through the DRG"
   }
 
-  route_rules {
-    destination       = "0.0.0.0/0"
-    destination_type  = "CIDR_BLOCK"
-    network_entity_id = var.drg_id
-    description       = "Send Internet-bound traffic to the centralized Hub through the DRG"
-  }
+
 
   freeform_tags = var.freeform_tags
 }
