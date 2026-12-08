@@ -2,7 +2,7 @@
 module "core_lz" {
   source = "git::https://github.com/mattloaded/terraform-oci-core-landingzone.git?ref=v1.6.1-poc.2"
 
-  # OCI authentication — existing DEFAULT profile values
+  # OCI authentication
   tenancy_ocid         = var.tenancy_ocid
   user_ocid            = var.user_ocid
   fingerprint          = var.fingerprint
@@ -18,35 +18,9 @@ module "core_lz" {
   deploy_app_cmp                = true
   deploy_database_cmp           = true
 
-  # Networking implemented separately
-
-  define_net = true
-
-  # Core LZ creates the DRG; the custom Hub LZ module creates the Hub VCN.
+  # Networking
+  define_net            = true
   hub_deployment_option = "VCN or on-premises connectivity routing via DRG (DRG will be created)"
-
-  #   # First application environment
-  #   add_tt_vcn1           = false
-  #   tt_vcn1_name          = "App-Dev-VCN"
-  #   tt_vcn1_cidrs         = ["10.20.0.0/16"]
-  #   tt_vcn1_attach_to_drg = true
-
-  #   # Three private tiers
-  #   tt_vcn1_web_subnet_cidr       = "10.20.0.0/20"
-  #   tt_vcn1_web_subnet_is_private = true
-
-  #   tt_vcn1_app_subnet_cidr = "10.20.16.0/20"
-  #   tt_vcn1_db_subnet_cidr  = "10.20.32.0/20"
-
-  #   # No public ingress
-  #   tt_vcn1_external_allowed_cidrs_into_web_tier = []
-
-  #   # No Bastion or jump host
-  #   deploy_tt_vcn1_bastion_subnet = false
-
-  #   # Internet egress is opt-in
-  #   tt_vcn1_enable_internet_egress = false
-
 
   # Optional integrations remain disabled
   enable_cloud_guard       = false
@@ -71,12 +45,16 @@ output "landing_zone_release" {
 module "hub_lz" {
   source = "../../modules/hub-lz"
 
+  tenancy_ocid   = var.tenancy_ocid
   compartment_id = module.core_lz.compartments["NETWORK-CMP"].id
   drg_id         = module.core_lz.dynamic_routing_gateways["HUB-DRG"].id
 
-  name        = "Network-Hub"
-  vcn_cidr    = "10.10.0.0/16"
-  spoke_cidrs = ["10.20.0.0/16"]
+  name            = "Network-Hub"
+  vcn_cidr        = "10.10.0.0/16"
+  nva_subnet_cidr = "10.10.1.0/24"
+  spoke_cidrs     = ["10.20.0.0/16"]
+
+  nva_ssh_public_key = file(var.nva_ssh_public_key)
 
   freeform_tags = {
     Environment = "Shared"
@@ -88,7 +66,7 @@ module "hub_lz" {
 module "application_lz" {
   source = "../../modules/application-lz"
 
-  compartment_id = module.core_lz.compartments["NETWORK-CMP"].id
+  compartment_id        = module.core_lz.compartments["NETWORK-CMP"].id
   drg_id                = module.core_lz.dynamic_routing_gateways["HUB-DRG"].id
   hub_drg_attachment_id = module.hub_lz.drg_attachment_id
 

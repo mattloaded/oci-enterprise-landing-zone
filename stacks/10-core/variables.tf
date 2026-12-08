@@ -55,3 +55,9 @@ variable "security_admin_email_endpoints" {
   description = "Email recipients for security notifications"
   type        = list(string)
 }
+
+
+variable "nva_ssh_public_key" {
+  description = "SSH public key used to access the Ubuntu NVA."
+  type        = string
+}
