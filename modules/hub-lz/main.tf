@@ -261,7 +261,10 @@ resource "oci_core_drg_route_distribution" "import_vcn_routes" {
   drg_id            = var.drg_id
   display_name      = "${var.name}-import-vcn-routes"
   distribution_type = "IMPORT"
-  freeform_tags     = var.freeform_tags
+
+  freeform_tags = merge(var.freeform_tags, {
+    "ocilz-terraform-module" = "networking/0.8.5"
+  })
 }
 
 resource "oci_core_drg_route_distribution_statement" "accept_vcn_routes" {
@@ -279,7 +282,10 @@ resource "oci_core_drg_route_table" "this" {
   drg_id                           = var.drg_id
   display_name                     = "${var.name}-drg-route-table"
   import_drg_route_distribution_id = oci_core_drg_route_distribution.import_vcn_routes.id
-  freeform_tags                    = var.freeform_tags
+
+  freeform_tags = merge(var.freeform_tags, {
+    "ocilz-terraform-module" = "networking/0.8.5"
+  })
 }
 
 resource "oci_core_drg_attachment" "this" {

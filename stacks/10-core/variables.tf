@@ -61,3 +61,49 @@ variable "nva_ssh_public_key" {
   description = "SSH public key used to access the Ubuntu NVA."
   type        = string
 }
+
+variable "deploy_test_workload" {
+  description = "Deploy the temporary application connectivity test VM."
+  type        = bool
+  default     = true
+}
+
+# Modular Application Onboarding (MAO) variables
+variable "applications" {
+  description = "Application Landing Zones to deploy."
+
+  type = map(object({
+    vcn_cidr      = string
+    web_cidr      = string
+    app_cidr      = string
+    db_cidr       = string
+    freeform_tags = map(string)
+  }))
+
+  default = {
+    "App-Dev" = {
+      vcn_cidr = "10.20.0.0/16"
+      web_cidr = "10.20.0.0/20"
+      app_cidr = "10.20.16.0/20"
+      db_cidr  = "10.20.32.0/20"
+
+      freeform_tags = {
+        Environment = "Dev"
+        ManagedBy   = "OpenTofu"
+        Layer       = "Application-LZ"
+      }
+    },
+    "App-Test" = {
+      vcn_cidr = "10.30.0.0/16"
+      web_cidr = "10.30.0.0/20"
+      app_cidr = "10.30.16.0/20"
+      db_cidr  = "10.30.32.0/20"
+
+      freeform_tags = {
+        Environment = "Test"
+        ManagedBy   = "OpenTofu"
+        Layer       = "Application-LZ"
+      }
+    }
+  }
+}
