@@ -2,6 +2,8 @@
 name: OCI Application IAM - Validate and Plan
 
 on:
+  workflow_dispatch:
+
   pull_request:
     branches:
       - main
@@ -65,7 +67,7 @@ jobs:
 
   plan:
     name: Generate Application IAM Plan
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     defaults:
