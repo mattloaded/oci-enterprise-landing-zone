@@ -218,18 +218,50 @@ Applications can be onboarded through a standardized process.
 
 ### Phase 8 — Centralized IAM pipeline
 
-Status: NOT STARTED
+Status: IN PROGRESS
 
-- [ ] Define identity lifecycle workflow.
-- [ ] Define groups and dynamic groups.
-- [ ] Define compartment-level access boundaries.
-- [ ] Define policy templates.
-- [ ] Define approval workflow.
-- [ ] Automate policy deployment.
-- [ ] Implement IAM validation and audit evidence.
+#### Platform IAM Self-Service
+
+- [x] Implement user creation through GitHub Actions.
+- [x] Assign users to approved platform IAM groups.
+- [x] Implement predefined platform role selection.
+- [x] Separate plan and apply workflows.
+- [x] Generate and retain reviewed OpenTofu plan artifacts.
+- [x] Verify remote state after deployment with a fresh no-drift plan.
+- [x] Rename dedicated Platform IAM workflows.
+- [ ] Align workflow concurrency groups and validate the renamed source workflow path.
+- [ ] Support existing-user onboarding.
+
+#### Application IAM Self-Service
+
+- [ ] Implement separate application IAM workflow.
+- [ ] Define application-specific users and groups.
+- [ ] Define approved application roles.
+- [ ] Enforce application compartment boundaries.
+- [ ] Prevent cross-application and platform privilege escalation.
+
+#### IAM Policy Management
+
+- [ ] Implement separate OCI IAM policy management workflow.
+- [ ] Create central policy and permission catalog.
+- [ ] Manage policy definitions as code.
+- [ ] Implement controlled policy deployment.
+- [ ] Preserve existing Core Landing Zone foundation policies.
+
+#### IAM Security and Governance
+
+- [ ] Implement custom OCI IAM policy validation.
+- [ ] Detect wildcard and excessive permissions.
+- [ ] Detect unauthorized tenancy-wide policies.
+- [ ] Detect cross-application access.
+- [ ] Integrate Checkov.
+- [ ] Integrate OPA/Conftest.
+- [ ] Implement approval and audit controls.
 
 Exit criteria:
-IAM changes are controlled, reviewed and auditable.
+Platform and application IAM lifecycle management and
+policy deployment are independently controlled, reviewed,
+validated and auditable.
 
 ### Phase 9 — Golden Image Factory
 
@@ -298,3 +330,6 @@ Items still under design or validation must be identified accordingly.
 |------|--------|
 | 2026-12-05 | Established consolidated implementation roadmap and repository strategy |
 | 2026-12-05 | Recorded successful OpenTofu 1.13.11 initialization and validation of Oracle Core Landing Zone v1.6.1 root configuration |
+| 2026-12-09 | Successfully demonstrated OCI IAM user creation and approved group membership through separate plan/apply GitHub Actions workflows; fresh OpenTofu plan confirmed no drift |
+| 2026-12-09 | Renamed the Platform IAM plan and approved-apply workflows; workflow path/concurrency validation remains in progress |
+| 2026-12-09 | Started separation of Platform IAM, Application IAM and IAM Policy Management pipelines |
