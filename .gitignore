@@ -73,3 +73,5 @@ plan.out
 .vscode/
 .DS_Store
 Thumbs.db
+
+!stacks/65-app-iam/memberships.auto.tfvars.json
