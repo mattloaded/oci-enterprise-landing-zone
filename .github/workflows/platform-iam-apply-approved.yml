@@ -21,6 +21,7 @@ jobs:
   iam-apply:
     name: Validate and Apply Reviewed IAM Plan
     runs-on: ubuntu-latest
+    environment: platform-iam-apply
 
     defaults:
       run:
