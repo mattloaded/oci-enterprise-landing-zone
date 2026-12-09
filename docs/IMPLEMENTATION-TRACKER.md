@@ -229,7 +229,7 @@ Status: IN PROGRESS
 - [x] Generate and retain reviewed OpenTofu plan artifacts.
 - [x] Verify remote state after deployment with a fresh no-drift plan.
 - [x] Rename dedicated Platform IAM workflows.
-- [ ] Align workflow concurrency groups and validate the renamed source workflow path.
+- [x] Align workflow concurrency groups and validate the renamed source workflow path.
 - [ ] Support existing-user onboarding.
 
 #### Application IAM Self-Service
@@ -331,5 +331,5 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-05 | Established consolidated implementation roadmap and repository strategy |
 | 2026-12-05 | Recorded successful OpenTofu 1.13.11 initialization and validation of Oracle Core Landing Zone v1.6.1 root configuration |
 | 2026-12-09 | Successfully demonstrated OCI IAM user creation and approved group membership through separate plan/apply GitHub Actions workflows; fresh OpenTofu plan confirmed no drift |
-| 2026-12-09 | Renamed the Platform IAM plan and approved-apply workflows; workflow path/concurrency validation remains in progress |
+| 2026-12-09 | Renamed both Platform IAM workflows and verified matching concurrency groups plus the approved-apply source workflow path |
 | 2026-12-09 | Started separation of Platform IAM, Application IAM and IAM Policy Management pipelines |
