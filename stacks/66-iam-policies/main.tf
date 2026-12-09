@@ -86,14 +86,14 @@ locals {
     }
 
     app_network_developer_access = {
-    name             = "ocipoc-app-network-developer-policy"
-    description      = "Shared network-use permissions for application developers."
-    compartment_id   = var.top_compartment_ocid
+      name           = "ocipoc-app-network-developer-policy"
+      description    = "Shared network-use permissions for application developers."
+      compartment_id = var.top_compartment_ocid
 
-    statements = [
+      statements = [
         "Allow group ocipoc-app-dev-developer-group to use virtual-network-family in compartment ocipoc-network-cmp",
         "Allow group ocipoc-app-test-developer-group to use virtual-network-family in compartment ocipoc-network-cmp"
-    ]
+      ]
     }
   }
 }
