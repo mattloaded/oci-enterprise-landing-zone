@@ -1,11 +1,11 @@
 
 terraform {
   backend "s3" {
-    bucket                      = "ocipoc-terraform-state"
-    key                         = "landing-zone/66-iam-policies/terraform.tfstate"
-    region                      = "ap-mumbai-1"
-    endpoint                    = "https://bmhssuiw7ifh.compat.objectstorage.ap-mumbai-1.oraclecloud.com"
- 
+    bucket   = "ocipoc-terraform-state"
+    key      = "landing-zone/66-iam-policies/terraform.tfstate"
+    region   = "ap-mumbai-1"
+    endpoint = "https://bmhssuiw7ifh.compat.objectstorage.ap-mumbai-1.oraclecloud.com"
+
     use_path_style              = true
     skip_region_validation      = true
     skip_credentials_validation = true
