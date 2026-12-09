@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: oci-iam-self-service
+  group: oci-platform-iam-self-service
   cancel-in-progress: false
 
 jobs:

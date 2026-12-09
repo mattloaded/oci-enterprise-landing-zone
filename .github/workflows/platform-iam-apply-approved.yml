@@ -14,7 +14,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: oci-iam-self-service
+  group: oci-platform-iam-self-service
   cancel-in-progress: false
 
 jobs:
@@ -56,7 +56,7 @@ jobs:
                 "$CONCLUSION" != "success" ||
                 "$BRANCH" != "main" ||
                 "$EVENT" != "workflow_dispatch" ||
-                "$WORKFLOW_PATH" != ".github/workflows/iam-self-service.yml" ]]; then
+                "$WORKFLOW_PATH" != ".github/workflows/platform-iam-self-service.yml" ]]; then
             echo "The selected run is not a successful IAM plan run on main."
             exit 1
           fi
