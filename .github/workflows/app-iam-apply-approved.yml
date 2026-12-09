@@ -62,7 +62,7 @@ jobs:
           if [[ "$STATUS" != "completed" ||
                 "$CONCLUSION" != "success" ||
                 "$BRANCH" != "main" ||
-                "$EVENT" != "push" ||
+                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
                 "$WORKFLOW_PATH" != ".github/workflows/app-iam-plan.yml" ]]; then
             echo "The selected run is not a successful Application IAM plan run on main."
             exit 1
@@ -154,7 +154,7 @@ jobs:
           if [[ "$STATUS" != "completed" ||
                 "$CONCLUSION" != "success" ||
                 "$BRANCH" != "main" ||
-                "$EVENT" != "push" ||
+                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
                 "$WORKFLOW_PATH" != ".github/workflows/app-iam-plan.yml" ||
                 "$HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
             echo "The original Application IAM plan run is no longer valid."
