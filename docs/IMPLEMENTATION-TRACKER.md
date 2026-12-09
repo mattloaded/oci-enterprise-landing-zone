@@ -120,17 +120,31 @@ A secure and repeatable bootstrap process is available.
 
 ### Phase 3 — Core landing zone
 
-Status: NOT STARTED
+Status: IN PROGRESS
 
-- [ ] Create POC compartment hierarchy.
-- [ ] Define platform and application compartments.
+- [x] Create POC parent compartment under the tenancy root.
+- [x] Create POC application compartments (APP-DEV and APP-TEST) beneath POC.
+- [x] Create DEV, NONPROD and PROD environment compartments under the tenancy root.
+- [x] Apply baseline freeform tags to the new environment compartments.
+- [x] Isolate compartment deployment in the dedicated `stacks/15-compartments` OpenTofu stack and remote state.
+- [ ] Define and validate final ownership/mapping of existing Core LZ shared compartments.
+- [ ] Define platform and application compartment access boundaries.
 - [ ] Configure core IAM foundations.
-- [ ] Configure baseline tagging.
 - [ ] Configure core governance controls.
 - [ ] Validate policies and permissions.
+- [ ] Assess and plan any required moves of existing workload resources into the new compartments.
+
+Deployment evidence (2026-12-09):
+
+- `tofu validate` succeeded in `stacks/15-compartments`.
+- Reviewed plan showed exactly 6 creates, 0 changes and 0 destroys.
+- Apply completed successfully: 6 compartments added, 0 changed, 0 destroyed.
+- The stack uses a separate remote state key: `landing-zone/15-compartments/terraform.tfstate`; the Core LZ state was not modified.
+- Existing resources have not been moved. Resource ownership changes and associated IAM policy updates remain separate work.
 
 Exit criteria:
-Core tenancy foundations are deployed and verified.
+Core tenancy foundations are deployed and verified, with
+compartment ownership and access boundaries defined.
 
 ### Phase 4 — Hub-and-spoke networking
 
@@ -335,3 +349,4 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-09 | Renamed both Platform IAM workflows and verified matching concurrency groups plus the approved-apply source workflow path |
 | 2026-12-09 | Successfully ran the renamed Platform IAM plan workflow; existing test-user and group membership refreshed with no infrastructure changes |
 | 2026-12-09 | Started separation of Platform IAM, Application IAM and IAM Policy Management pipelines |
+| 2026-12-09 | Created and applied six environment compartments through the dedicated OpenTofu stack with a separate remote state; plan and apply showed 6 adds, 0 changes and 0 destroys |
