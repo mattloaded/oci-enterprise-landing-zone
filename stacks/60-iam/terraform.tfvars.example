@@ -1,0 +1,11 @@
+tenancy_ocid = "ocid1.tenancy.oc1..REPLACE_ME"
+region       = "ap-mumbai-1"
+
+# Example request. Replace with a real user only when ready to test.
+users = {
+  "demo.platform.user" = {
+    description = "Demo platform team user"
+    email       = "REPLACE_WITH_EMAIL"
+    role        = "auditor"
+  }
+}
