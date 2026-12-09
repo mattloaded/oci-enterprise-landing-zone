@@ -59,6 +59,17 @@ jobs:
         with:
           tofu_version: "1.9.0"
 
+      - name: Generate Linux provider checksum
+        working-directory: stacks/60-iam
+        run: tofu providers lock -platform=linux_amd64
+
+      - name: Upload updated provider lock file
+        uses: actions/upload-artifact@v4
+        with:
+          name: iam-provider-lockfile
+          path: stacks/60-iam/.terraform.lock.hcl
+          retention-days: 1
+
       - name: Configure OCI API authentication
         env:
           OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
@@ -128,7 +139,7 @@ jobs:
 
       - name: Initialize remote state
         working-directory: stacks/60-iam
-        run: tofu init -upgrade -input=false
+        run: tofu init -input=false
 
       - name: Validate Terraform configuration
         working-directory: stacks/60-iam
