@@ -30,7 +30,9 @@ module "core_lz" {
   enable_cloud_guard       = false
   enable_security_zones    = false
   create_budget            = false
-  enable_service_connector = false
+  
+  # centralize log management and monitoring
+  enable_service_connector = true
 
   network_admin_email_endpoints  = var.network_admin_email_endpoints
   security_admin_email_endpoints = var.security_admin_email_endpoints
