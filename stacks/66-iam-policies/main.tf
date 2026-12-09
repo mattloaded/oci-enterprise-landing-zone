@@ -11,9 +11,7 @@ locals {
       statements = [
         "Allow group ocipoc-app-dev-developer-group to manage instance-family in compartment ocipoc-app-dev-cmp",
         "Allow group ocipoc-app-dev-developer-group to manage volume-family in compartment ocipoc-app-dev-cmp",
-        "Allow group ocipoc-app-dev-developer-group to manage object-family in compartment ocipoc-app-dev-cmp",
-        "Allow group ocipoc-app-dev-developer-group to use virtual-network-family in compartment ocipoc-network-cmp",
-        "Allow group ocipoc-app-test-developer-group to use virtual-network-family in compartment ocipoc-network-cmp"
+        "Allow group ocipoc-app-dev-developer-group to manage object-family in compartment ocipoc-app-dev-cmp"
       ]
     }
 
@@ -27,9 +25,7 @@ locals {
       statements = [
         "Allow group ocipoc-app-dev-operator-group to use instances in compartment ocipoc-app-dev-cmp",
         "Allow group ocipoc-app-dev-operator-group to use volumes in compartment ocipoc-app-dev-cmp",
-        "Allow group ocipoc-app-dev-operator-group to read object-family in compartment ocipoc-app-dev-cmp",
-        "Allow group ocipoc-app-dev-developer-group to use virtual-network-family in compartment ocipoc-network-cmp",
-        "Allow group ocipoc-app-test-developer-group to use virtual-network-family in compartment ocipoc-network-cmp"
+        "Allow group ocipoc-app-dev-operator-group to read object-family in compartment ocipoc-app-dev-cmp"
       ]
     }
 
@@ -57,9 +53,7 @@ locals {
       statements = [
         "Allow group ocipoc-app-test-developer-group to manage instance-family in compartment ocipoc-app-test-cmp",
         "Allow group ocipoc-app-test-developer-group to manage volume-family in compartment ocipoc-app-test-cmp",
-        "Allow group ocipoc-app-test-developer-group to manage object-family in compartment ocipoc-app-test-cmp",
-        "Allow group ocipoc-app-dev-developer-group to use virtual-network-family in compartment ocipoc-network-cmp",
-        "Allow group ocipoc-app-test-developer-group to use virtual-network-family in compartment ocipoc-network-cmp"
+        "Allow group ocipoc-app-test-developer-group to manage object-family in compartment ocipoc-app-test-cmp"
       ]
     }
 
@@ -73,9 +67,7 @@ locals {
       statements = [
         "Allow group ocipoc-app-test-operator-group to use instances in compartment ocipoc-app-test-cmp",
         "Allow group ocipoc-app-test-operator-group to use volumes in compartment ocipoc-app-test-cmp",
-        "Allow group ocipoc-app-test-operator-group to read object-family in compartment ocipoc-app-test-cmp",
-        "Allow group ocipoc-app-dev-developer-group to use virtual-network-family in compartment ocipoc-network-cmp",
-        "Allow group ocipoc-app-test-developer-group to use virtual-network-family in compartment ocipoc-network-cmp"
+        "Allow group ocipoc-app-test-operator-group to read object-family in compartment ocipoc-app-test-cmp"
       ]
     }
 
@@ -91,6 +83,17 @@ locals {
         "Allow group ocipoc-app-test-readonly-group to read volume-family in compartment ocipoc-app-test-cmp",
         "Allow group ocipoc-app-test-readonly-group to read object-family in compartment ocipoc-app-test-cmp"
       ]
+    }
+
+    app_network_developer_access = {
+    name             = "ocipoc-app-network-developer-policy"
+    description      = "Shared network-use permissions for application developers."
+    compartment_id   = var.top_compartment_ocid
+
+    statements = [
+        "Allow group ocipoc-app-dev-developer-group to use virtual-network-family in compartment ocipoc-network-cmp",
+        "Allow group ocipoc-app-test-developer-group to use virtual-network-family in compartment ocipoc-network-cmp"
+    ]
     }
   }
 }
