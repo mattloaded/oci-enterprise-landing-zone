@@ -11,7 +11,8 @@ Build three independent IAM pipelines with separate responsibilities, validation
 - [x] Predefined platform role selection.
 - [x] OpenTofu plan artifact generation and separate apply workflow.
 - [x] Remote state tracking and post-apply plan verification.
-- [ ] Rename/refactor the initial workflow as `platform-iam-self-service.yml`.
+- [x] Dedicated Platform IAM workflow naming and source-workflow validation.
+- [x] Protected GitHub Environment approval for apply.
 - [ ] Support onboarding existing OCI IAM users.
 - [ ] Support approved platform group membership changes.
 - [ ] Expand platform role catalog with controlled permission sets.
@@ -20,38 +21,79 @@ Build three independent IAM pipelines with separate responsibilities, validation
 
 ### 1.2 Application IAM Self-Service Pipeline
 
-- [ ] Create separate `app-iam-self-service.yml` workflow.
-- [ ] Support application selection as a workflow input.
-- [ ] Support application user creation and existing-user onboarding.
-- [ ] Manage application-specific group memberships.
-- [ ] Define predefined application roles and permission sets.
-- [ ] Restrict application IAM changes to the selected application scope.
-- [ ] Prevent application teams from granting platform privileges.
-- [ ] Prevent cross-application access.
-- [ ] Enforce compartment-level isolation.
-- [ ] Support approval gates for privileged application access.
+- [x] Create separate application IAM request workflow.
+- [x] Support application selection as a workflow input (APP-DEV and APP-TEST).
+- [x] Define developer, operator and read-only application roles.
+- [x] Manage application-specific group memberships for existing OCI users.
+- [x] Create six application-specific IAM groups.
+- [x] Separate plan and reviewer-approved apply workflows.
+- [x] Enforce selected application role and membership inputs.
+- [x] Use dedicated remote state.
+- [ ] Support additional user lifecycle operations.
+- [ ] Prevent cross-application access through automated policy tests.
+- [ ] Add request metadata and deployment audit records.
 
-**Architecture prerequisite:**
-- [ ] Review and implement separate application compartment boundaries. App-Dev and App-Test currently share `ocipoc-app-cmp`; this must be addressed before claiming strict compartment-level isolation.
+Architecture note:
+APP-DEV-CMP and APP-TEST-CMP are separate compartments under POC-CMP. Existing shared networking and workload resources have not been migrated; resource migration is intentionally deferred until after the POC demo.
 
 ### 1.3 OCI IAM Policy Management Pipeline
 
-- [ ] Create separate `iam-policy-management.yml` workflow.
-- [ ] Manage OCI IAM policies through Terraform/OpenTofu.
-- [ ] Maintain policy definitions as code in Git.
-- [ ] Introduce approved policy templates and permission catalogs.
-- [ ] Separate platform policy scope from application policy scope.
-- [ ] Support policy creation, update and controlled retirement.
-- [ ] Validate policy statements against approved rules.
+- [x] Create a separate OpenTofu IAM policy management stack.
+- [x] Manage OCI IAM policies through OpenTofu.
+- [x] Maintain policy definitions as code in Git.
+- [x] Separate APP-DEV and APP-TEST application role policies.
+- [x] Create a separate shared network-use policy in TOP-CMP.
+- [x] Use separate remote state ownership.
+- [x] Generate plan artifacts and require reviewer approval before apply.
+- [x] Successfully deploy seven policies.
+- [ ] Introduce a centrally maintained approved policy template and permission catalog.
+- [ ] Support controlled policy retirement and lifecycle management.
+- [ ] Validate policy statements against custom approved rules.
 - [ ] Reject unauthorized tenancy-wide permissions.
 - [ ] Detect wildcard and excessive permissions.
 - [ ] Detect unauthorized cross-application and platform access.
-- [ ] Generate and retain policy plans for review.
-- [ ] Require approval before policy deployment.
 - [ ] Keep existing Core Landing Zone foundation policies untouched.
-- [ ] Use separate state ownership for policies managed by this pipeline.
 
-## 2. Central IAM Role and Policy Catalog
+Known POC limitation:
+The shared network policy grants both application developer groups use virtual-network-family in NETWORK-CMP. This is broader than narrowly scoped network-use permissions and is not strict network isolation. It does not grant network administration. Narrow the policy for production.
+
+## 2. Governance Policy Pipeline
+
+Dedicated stack: stacks/20-governance
+
+The governance stack has separate state and deployment ownership. It must not recreate or overwrite Core Landing Zone foundation IAM policies or the seven application IAM policies managed by stacks/66-iam-policies.
+
+### 2.1 Initial POC capabilities
+
+- [ ] Create an OCI defined tag namespace.
+- [ ] Define standard governance tag keys.
+- [ ] Configure defined tag defaults on selected compartments.
+- [ ] Implement OCI quota policies for resource-consumption guardrails.
+- [ ] Assess Cloud Guard configuration and prerequisites.
+- [ ] Review Cloud Guard plan and impact before enabling or changing it.
+- [ ] Implement governance configuration validation in CI/CD.
+- [ ] Add separate plan and reviewer-approved apply workflows.
+- [ ] Document governance exceptions and approval requirements.
+
+Tagging approach:
+Preserve existing freeform tags. Introduce defined tags as an additional governance standard; do not force a disruptive migration of existing resources during the POC.
+
+Cloud Guard approach:
+Cloud Guard is disabled in the current Core LZ configuration. Assess the tenancy configuration and required permissions first. Any enablement or configuration change must be separately planned and approved.
+
+### 2.2 Future governance and security controls
+
+- [ ] Evaluate OCI Security Zones for restricted workloads.
+- [ ] Implement OPA/Conftest governance rules.
+- [ ] Integrate Checkov and evaluate custom OCI checks.
+- [ ] Add scheduled governance compliance checks.
+- [ ] Add governance reporting and exception tracking.
+- [ ] Evaluate additional OCI-native security and governance capabilities.
+
+Security Zones caution:
+Treat Security Zones as an assessment first. Their restrictions can affect existing resources and should not be enabled without an impact review.
+
+## 3. Central IAM Role and Policy Catalog
 
 - [ ] Create a central catalog of approved platform roles.
 - [ ] Create a central catalog of approved application roles.
@@ -79,7 +121,7 @@ policies/
     └── negative/
 ```
 
-## 3. IAM Policy-as-Code and Security Scanning
+## 4. IAM Policy-as-Code and Security Scanning
 
 ### Initial security controls
 
@@ -105,7 +147,7 @@ policies/
 
 **Security principle:** Checkov alone must not be treated as comprehensive OCI IAM policy validation. Dedicated OCI IAM policy parsing and custom rules are required.
 
-## 4. Common CI/CD Governance Controls
+## 5. Common CI/CD Governance Controls
 
 - [ ] Use separate workflow permissions and least-privilege execution identities.
 - [ ] Validate all workflow inputs against approved catalogs.
@@ -119,7 +161,7 @@ policies/
 - [ ] Add post-deployment verification.
 - [ ] Add drift detection and reporting.
 
-## 5. Existing IAM and Identity Integration
+## 6. Existing IAM and Identity Integration
 
 - [ ] Preserve existing Core Landing Zone IAM foundation groups and policies.
 - [ ] Avoid recreating or importing existing foundation resources unnecessarily.
@@ -127,21 +169,28 @@ policies/
 - [ ] Treat SSO and MFA as integrations with the existing corporate identity platform.
 - [ ] Replace long-lived OCI API signing credentials with a suitable short-lived authentication mechanism.
 
-## 6. Implementation Order
+## 7. Implementation Order
 
-1. Complete and stabilize the initial Platform IAM Self-Service pipeline.
-2. Refactor it into a clearly separated Platform IAM workflow.
-3. Design the central role and policy catalog.
-4. Establish application compartment boundaries.
-5. Build the Application IAM Self-Service pipeline.
-6. Build the independent OCI IAM Policy Management pipeline.
-7. Introduce custom OCI IAM policy validation.
-8. Integrate Checkov and OPA/Conftest.
-9. Add independent approvals, audit reporting and scheduled governance scans.
+1. Stabilize the initial Platform IAM Self-Service pipeline.
+2. Complete Application IAM Self-Service.
+3. Complete the independent OCI IAM Policy Management pipeline.
+4. Implement the Governance Policy pipeline in stacks/20-governance, starting with defined tags.
+5. Add quota guardrails and assess Cloud Guard.
+6. Introduce custom OCI IAM policy validation.
+7. Integrate Checkov and OPA/Conftest.
+8. Add independent approvals, audit reporting and scheduled governance scans.
+9. Build parameterized application onboarding for Hub-and-Spoke network deployments.
+10. Revisit resource migration into the new compartment hierarchy after the POC demo.
 
-## 7. Design Principles
+## 8. Design Principles
 
 - Platform IAM, Application IAM and IAM Policy Management remain separate pipelines.
+- Governance Policy has its own stack and state boundary.
 - All pipelines use approved, centrally maintained role and policy definitions.
 - No arbitrary policy statements from self-service workflow inputs.
-- Application teams cannot grant themselves platform privileges or access to
+- Application teams cannot grant themselves platform privileges or access to other applications.
+- Shared network permissions must be explicitly documented and narrowed for production.
+- Existing Core Landing Zone foundation policies remain owned by the Core LZ stack.
+- Every infrastructure change requires plan review and explicit approval.
+- SSO and MFA integrate with the existing corporate identity platform rather than being recreated by this POC.
+- POC shortcuts and known limitations must be documented rather than presented as production-ready controls.
