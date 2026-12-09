@@ -1,0 +1,249 @@
+name: OCI IAM Policies - Apply Approved Plan
+
+on:
+  workflow_dispatch:
+    inputs:
+      plan_run_id:
+        description: "GitHub Actions run ID of the successful IAM Policy plan"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: oci-iam-policies-approved-apply
+  cancel-in-progress: false
+
+jobs:
+  validate-plan:
+    name: Validate and Display Reviewed IAM Policy Plan
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+
+    outputs:
+      head_sha: ${{ steps.source.outputs.head_sha }}
+
+    steps:
+      - name: Validate source plan run
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Please run this workflow from main."
+            exit 1
+          fi
+
+          if ! [[ "$PLAN_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "Invalid plan run ID."
+            exit 1
+          fi
+
+          RUN_JSON=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${PLAN_RUN_ID}")
+
+          STATUS=$(jq -r '.status' <<< "$RUN_JSON")
+          CONCLUSION=$(jq -r '.conclusion' <<< "$RUN_JSON")
+          BRANCH=$(jq -r '.head_branch' <<< "$RUN_JSON")
+          EVENT=$(jq -r '.event' <<< "$RUN_JSON")
+          WORKFLOW_PATH=$(jq -r '.path' <<< "$RUN_JSON")
+          HEAD_SHA=$(jq -r '.head_sha' <<< "$RUN_JSON")
+
+          if [[ "$STATUS" != "completed" ||
+                "$CONCLUSION" != "success" ||
+                "$BRANCH" != "main" ||
+                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
+                "$WORKFLOW_PATH" != ".github/workflows/iam-policy-plan.yml" ]]; then
+            echo "Not a successful IAM Policy plan run on main."
+            exit 1
+          fi
+
+          MAIN_SHA=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" \
+            --jq '.object.sha')
+
+          if [[ "$HEAD_SHA" != "$MAIN_SHA" ]]; then
+            echo "The plan is stale. Generate a fresh plan."
+            exit 1
+          fi
+
+          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+          echo "Validated IAM Policy plan run: $PLAN_RUN_ID"
+          echo "Source commit: $HEAD_SHA"
+
+      - name: Checkout exact plan source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.head_sha }}
+
+      - name: Download reviewed IAM Policy plan
+        uses: actions/download-artifact@v4
+        with:
+          name: iam-policies-plan-${{ inputs.plan_run_id }}
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+          path: stacks/66-iam-policies
+
+      - name: Verify and display reviewed plan
+        working-directory: stacks/66-iam-policies
+        run: |
+          set -euo pipefail
+
+          test -s iam-policies.tfplan
+          test -s iam-policies-plan.txt
+          test -s .terraform.lock.hcl
+
+          echo "========================================"
+          echo "REVIEWED OCI IAM POLICY PLAN"
+          echo "========================================"
+
+          cat iam-policies-plan.txt
+
+          echo "Plan artifact verification passed."
+          echo "No OCI changes have been made."
+
+  apply:
+    name: Apply Reviewed IAM Policy Plan
+    needs: validate-plan
+    runs-on: ubuntu-latest
+
+    environment:
+      name: iam-policy-apply
+      url: https://github.com/${{ github.repository }}/actions/runs/${{ inputs.plan_run_id }}
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+      EXPECTED_HEAD_SHA: ${{ needs.validate-plan.outputs.head_sha }}
+
+    steps:
+      - name: Revalidate plan freshness before apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          RUN_JSON=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${PLAN_RUN_ID}")
+
+          STATUS=$(jq -r '.status' <<< "$RUN_JSON")
+          CONCLUSION=$(jq -r '.conclusion' <<< "$RUN_JSON")
+          BRANCH=$(jq -r '.head_branch' <<< "$RUN_JSON")
+          EVENT=$(jq -r '.event' <<< "$RUN_JSON")
+          WORKFLOW_PATH=$(jq -r '.path' <<< "$RUN_JSON")
+          HEAD_SHA=$(jq -r '.head_sha' <<< "$RUN_JSON")
+
+          if [[ "$STATUS" != "completed" ||
+                "$CONCLUSION" != "success" ||
+                "$BRANCH" != "main" ||
+                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
+                "$WORKFLOW_PATH" != ".github/workflows/iam-policy-plan.yml" ||
+                "$HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "The original IAM Policy plan is no longer valid."
+            exit 1
+          fi
+
+          MAIN_SHA=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" \
+            --jq '.object.sha')
+
+          if [[ "$HEAD_SHA" != "$MAIN_SHA" ]]; then
+            echo "main has advanced. Generate a fresh plan."
+            exit 1
+          fi
+
+          echo "Plan source and main branch are still aligned."
+
+      - name: Checkout exact plan source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-plan.outputs.head_sha }}
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Download exact reviewed plan
+        uses: actions/download-artifact@v4
+        with:
+          name: iam-policies-plan-${{ inputs.plan_run_id }}
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+          path: stacks/66-iam-policies
+
+      - name: Verify reviewed plan files
+        working-directory: stacks/66-iam-policies
+        run: |
+          set -euo pipefail
+
+          test -s iam-policies.tfplan
+          test -s iam-policies-plan.txt
+          test -s .terraform.lock.hcl
+
+          echo "Applying saved plan from run ${PLAN_RUN_ID}."
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Initialize remote state
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_DEFAULT_REGION: ap-mumbai-1
+        working-directory: stacks/66-iam-policies
+        run: tofu init -input=false -lockfile=readonly
+
+      - name: Apply exact reviewed IAM Policy plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_DEFAULT_REGION: ap-mumbai-1
+        working-directory: stacks/66-iam-policies
+        run: |
+          set -euo pipefail
+
+          tofu apply \
+            -input=false \
+            -lock-timeout=5m \
+            iam-policies.tfplan
