@@ -4,7 +4,7 @@ name: Landing Zone - Initial Validation
 on:
   push:
     branches:
-      - main
+      - main-test
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,146 @@
+
+name: OCI IAM Self-Service - Plan Only
+
+on:
+  workflow_dispatch:
+    inputs:
+      username:
+        description: "OCI IAM username to create"
+        required: true
+        type: string
+      description:
+        description: "Purpose of the IAM user"
+        required: true
+        type: string
+      email:
+        description: "User email address (optional)"
+        required: false
+        type: string
+      role:
+        description: "Approved platform role"
+        required: true
+        type: choice
+        options:
+          - network_administrator
+          - security_administrator
+          - auditor
+          - cost_administrator
+          - database_administrator
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-iam-self-service
+  cancel-in-progress: false
+
+jobs:
+  iam-plan:
+    name: Validate and Plan IAM Request
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: ap-mumbai-1
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Validate IAM configuration
+        working-directory: stacks/60-iam
+        run: |
+          set -euo pipefail
+          tofu fmt -check
+          tofu validate
+
+      - name: Generate IAM request variables
+        env:
+          REQUEST_USERNAME: ${{ inputs.username }}
+          REQUEST_DESCRIPTION: ${{ inputs.description }}
+          REQUEST_EMAIL: ${{ inputs.email }}
+          REQUEST_ROLE: ${{ inputs.role }}
+        working-directory: stacks/60-iam
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import json
+          import os
+
+          user = {
+              "description": os.environ["REQUEST_DESCRIPTION"],
+              "role": os.environ["REQUEST_ROLE"]
+          }
+
+          email = os.environ.get("REQUEST_EMAIL", "").strip()
+          if email:
+              user["email"] = email
+
+          request = {
+              "users": {
+                  os.environ["REQUEST_USERNAME"]: user
+              }
+          }
+
+          with open("request.auto.tfvars.json", "w", encoding="utf-8") as f:
+              json.dump(request, f, indent=2)
+          PY
+
+      - name: Initialize remote state
+        working-directory: stacks/60-iam
+        run: tofu init -input=false
+
+      - name: Generate Terraform plan
+        working-directory: stacks/60-iam
+        run: |
+          set -euo pipefail
+          tofu plan -input=false -no-color -out=iam.tfplan
+          tofu show -no-color iam.tfplan | tee iam-plan.txt
+
+      - name: Upload plan report
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iam-plan-${{ github.run_number }}
+          path: stacks/60-iam/iam-plan.txt
+          retention-days: 1
