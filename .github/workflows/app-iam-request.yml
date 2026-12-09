@@ -1,0 +1,184 @@
+
+name: OCI Application IAM - Access Request
+
+on:
+  workflow_dispatch:
+    inputs:
+      username:
+        description: "Existing OCI IAM username"
+        required: true
+        type: string
+      application:
+        description: "Target application"
+        required: true
+        type: choice
+        options:
+          - app_dev
+          - app_test
+      role:
+        description: "Approved application role"
+        required: true
+        type: choice
+        options:
+          - developer
+          - operator
+          - read_only
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: oci-app-iam-request
+  cancel-in-progress: false
+
+jobs:
+  create-access-request:
+    name: Create Application IAM Access Request
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ensure request starts from main
+        run: |
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "Please run this workflow from the main branch."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate and update membership manifest
+        env:
+          REQUEST_USERNAME: ${{ inputs.username }}
+          REQUEST_APPLICATION: ${{ inputs.application }}
+          REQUEST_ROLE: ${{ inputs.role }}
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          username = os.environ["REQUEST_USERNAME"].strip()
+          application = os.environ["REQUEST_APPLICATION"]
+          role = os.environ["REQUEST_ROLE"]
+
+          if not username or re.search(r"\s", username):
+              raise SystemExit("Username must be non-empty and contain no whitespace.")
+
+          if application not in ("app_dev", "app_test"):
+              raise SystemExit("Invalid application.")
+
+          if role not in ("developer", "operator", "read_only"):
+              raise SystemExit("Invalid application role.")
+
+          path = Path("stacks/65-app-iam/memberships.auto.tfvars.json")
+
+          if not path.is_file():
+              raise SystemExit(f"Membership manifest not found: {path}")
+
+          manifest = json.loads(path.read_text(encoding="utf-8"))
+          memberships = manifest.setdefault("memberships", {})
+
+          # Enforce one role per user per application.
+          for key, entry in memberships.items():
+              if (
+                  entry["username"].lower() == username.lower()
+                  and entry["application"] == application
+              ):
+                  raise SystemExit(
+                      f"{username} already has an application role in "
+                      f"{application} (manifest entry: {key}). "
+                      "Handle role changes through a separately reviewed request."
+                  )
+
+          application_suffix = application.replace("_", "-")
+          membership_key = f"{username.lower()}-{application_suffix}"
+
+          if membership_key in memberships:
+              raise SystemExit(
+                  f"Manifest key collision: {membership_key}"
+              )
+
+          memberships[membership_key] = {
+              "username": username,
+              "application": application,
+              "role": role
+          }
+
+          path.write_text(
+              json.dumps(manifest, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          print(f"Added membership request: {membership_key}")
+          PY
+
+      - name: Validate manifest JSON
+        run: |
+          python3 -m json.tool \
+            stacks/65-app-iam/memberships.auto.tfvars.json \
+            > /dev/null
+
+      - name: Create request branch and commit
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_USERNAME: ${{ inputs.username }}
+          REQUEST_APPLICATION: ${{ inputs.application }}
+          REQUEST_ROLE: ${{ inputs.role }}
+        run: |
+          set -euo pipefail
+
+          BRANCH="app-iam/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -b "$BRANCH"
+
+          git add stacks/65-app-iam/memberships.auto.tfvars.json
+
+          git commit -m "Request ${REQUEST_ROLE} access for ${REQUEST_USERNAME} in ${REQUEST_APPLICATION}"
+
+          git push --set-upstream origin "$BRANCH"
+
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Open access request pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_USERNAME: ${{ inputs.username }}
+          REQUEST_APPLICATION: ${{ inputs.application }}
+          REQUEST_ROLE: ${{ inputs.role }}
+          REQUEST_BRANCH: ${{ steps.commit.outputs.branch }}
+        run: |
+          set -euo pipefail
+
+          gh pr create \
+            --base main \
+            --head "$REQUEST_BRANCH" \
+            --title "Application IAM: ${REQUEST_USERNAME} - ${REQUEST_APPLICATION}" \
+            --body "$(cat <<EOF
+          ## Application IAM access request
+
+          - **OCI username:** ${REQUEST_USERNAME}
+          - **Application:** ${REQUEST_APPLICATION}
+          - **Requested role:** ${REQUEST_ROLE}
+
+          ## Review requirements
+
+          - Confirm the OCI user exists.
+          - Verify the requested application and role.
+          - Review the membership manifest diff.
+          - Merge only after approval.
+
+          No OCI infrastructure changes are performed by this request workflow.
+          A separate plan and approved apply process will follow after merge.
+          EOF
+          )"
