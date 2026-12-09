@@ -91,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           tofu fmt -check
-          tofu validate
+        #   tofu validate
 
       - name: Generate IAM request variables
         env:
@@ -129,6 +129,10 @@ jobs:
       - name: Initialize remote state
         working-directory: stacks/60-iam
         run: tofu init -input=false
+
+      - name: Validate Terraform configuration
+        working-directory: stacks/60-iam
+        run: tofu validate
 
       - name: Generate Terraform plan
         working-directory: stacks/60-iam
