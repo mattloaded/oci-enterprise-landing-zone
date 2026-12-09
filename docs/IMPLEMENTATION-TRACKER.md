@@ -118,7 +118,7 @@ Status: NOT STARTED
 Exit criteria:
 A secure and repeatable bootstrap process is available.
 
-### Phase 3 — Core landing zone
+### Phase 3 — Core landing zone and compartment foundation
 
 Status: IN PROGRESS
 
@@ -129,9 +129,9 @@ Status: IN PROGRESS
 - [x] Isolate compartment deployment in the dedicated `stacks/15-compartments` OpenTofu stack and remote state.
 - [ ] Define and validate final ownership/mapping of existing Core LZ shared compartments.
 - [ ] Define platform and application compartment access boundaries.
-- [ ] Configure core IAM foundations.
-- [ ] Configure core governance controls.
-- [ ] Validate policies and permissions.
+- [x] Establish initial platform IAM foundation groups and policies through the Core LZ.
+- [x] Deploy application IAM groups and the initial application policy set through separate pipelines.
+- [ ] Complete governance controls and validate policy boundaries.
 - [ ] Assess and plan any required moves of existing workload resources into the new compartments.
 
 Deployment evidence (2026-12-09):
@@ -148,91 +148,104 @@ compartment ownership and access boundaries defined.
 
 ### Phase 4 — Hub-and-spoke networking
 
-Status: NOT STARTED
+Status: IN PROGRESS — DEPLOYED, VALIDATION REMAINS
 
-Target topology:
+Implemented topology:
 
 - Hub VCN: 10.10.0.0/16
 - App-Dev VCN: 10.20.0.0/16
 - App-Test VCN: 10.30.0.0/16
-- New POC-owned DRG
-- Hub and spoke DRG attachments
-- Private web, application and database subnets
-- Service Gateway connectivity
-- No public ingress
-- No firewall/NVA in the initial POC
-- No Bastion or jump host in the initial POC
+- Shared DRG and hub/spoke attachments
+- Private web, application and database subnets in the spokes
+- Service Gateway connectivity where configured
+- Centralized egress through an Ubuntu VM network virtual appliance (NVA)
+- NVA performs IPv4 forwarding and SNAT for spoke egress
+- Spoke default routes use the DRG and centralized hub routing
+- No Bastion or jump host
+- No per-spoke NAT Gateway
 
-Tasks:
+Implementation notes:
 
-- [ ] Configure hub VCN.
-- [ ] Configure DRG and attachments.
-- [ ] Configure App-Dev VCN.
-- [ ] Configure App-Test VCN.
-- [ ] Review DRG route distributions and route tables.
-- [ ] Review NSGs and security lists.
-- [ ] Verify spoke isolation.
-- [ ] Verify absence of unintended internet routes.
-- [ ] Review OpenTofu plan.
-- [ ] Deploy only after explicit approval.
-- [ ] Verify deployed OCI resources.
+- Hub and spoke network resources are currently owned in NETWORK-CMP.
+- The Ubuntu NVA is a network appliance for centralized egress, not a Bastion host.
+- Existing resource migration to the new application compartments is deferred until after the demo.
+- Centralized flow-log resources have been configured, but successful delivery of log records to Object Storage has not yet been verified.
+
+Remaining validation:
+
+- [ ] Verify end-to-end spoke-to-internet egress through the NVA.
+- [ ] Verify spoke isolation and permitted east-west paths.
+- [ ] Verify route tables, DRG route distributions and NSGs.
+- [ ] Verify flow-log delivery and retention behavior.
+- [ ] Document operational recovery and NVA availability considerations.
 
 Exit criteria:
-The isolated network topology is deployed and its
-routing and security behavior is verified.
+The deployed topology and its routing/security behavior are tested
+and documented.
 
 ### Phase 5 — Governance and security
 
-Status: NOT STARTED
+Status: IN PROGRESS — GOVERNANCE PIPELINE NEXT
 
-- [ ] Define tenancy-level governance.
-- [ ] Define environment-level governance.
-- [ ] Define restricted workload governance.
-- [ ] Implement tagging standards.
-- [ ] Implement quota guardrails.
-- [ ] Implement OCI policies.
-- [ ] Evaluate Cloud Guard configuration.
-- [ ] Evaluate Security Zones for restricted workloads.
-- [ ] Integrate OPA and Rego policy checks.
-- [ ] Integrate Checkov scanning.
+Dedicated implementation stack: stacks/20-governance
+
+Initial POC scope:
+
+- [ ] Create an OCI defined tag namespace.
+- [ ] Define standard governance tag keys.
+- [ ] Configure defined tag defaults on selected compartments.
+- [ ] Implement OCI quota policies for resource guardrails.
+- [ ] Assess Cloud Guard configuration and prerequisites.
+- [ ] Review the Cloud Guard deployment plan before enabling or changing it.
+- [ ] Implement governance configuration validation in CI/CD.
+- [ ] Add OPA/Conftest policy checks.
+- [ ] Add Checkov scanning and evaluate custom checks.
+- [ ] Assess Security Zones for restricted workloads before any adoption.
+
+Governance boundaries and limitations:
+
+- The governance stack must not recreate or overwrite Core Landing Zone foundation IAM policies.
+- The governance stack must not take ownership of the seven application IAM policies already deployed by the separate IAM Policy Management stack.
+- Existing freeform tags remain in place; defined tags will be introduced as an additional standard.
+- Security Zones are an assessment item, not an automatic deployment, because their restrictions may affect existing resources.
+- Cloud Guard is disabled in the current Core LZ configuration; any enablement must be reviewed as a distinct, approved change.
 
 Exit criteria:
 Governance policies are documented, tested and enforced
-at the intended hierarchy levels.
+at the intended hierarchy levels through an approval-controlled pipeline.
 
 ### Phase 6 — Platform landing zone
 
-Status: NOT STARTED
+Status: IN PROGRESS
 
-- [ ] Define platform service boundaries.
-- [ ] Define shared platform compartments.
-- [ ] Define centralized logging architecture.
-- [ ] Define monitoring and alerting architecture.
-- [ ] Define shared security services.
-- [ ] Define reusable platform modules.
-- [ ] Validate platform deployment workflow.
+- [x] Deploy shared Core LZ compartments and shared networking foundation.
+- [x] Deploy centralized logging and service connector resources.
+- [ ] Define platform service ownership and operational boundaries.
+- [ ] Complete monitoring and alerting architecture.
+- [ ] Validate log delivery and operational alerting.
+- [ ] Document shared security services and support procedures.
 
 Exit criteria:
-A repeatable platform landing zone deployment is available.
+A repeatable platform landing zone deployment is available and
+its shared services are operationally validated.
 
 ### Phase 7 — Application landing zone
 
-Status: NOT STARTED
+Status: IN PROGRESS
 
-- [ ] Define application onboarding model.
-- [ ] Define application compartment structure.
-- [ ] Define application IAM boundaries.
-- [ ] Define application network attachment model.
-- [ ] Define application-specific governance.
-- [ ] Define reusable application templates.
-- [ ] Validate application onboarding.
+- [x] Deploy initial App-Dev and App-Test VCNs and subnet tiers.
+- [x] Establish application-specific IAM groups and role assignments.
+- [ ] Implement parameterized application onboarding for new Hub-and-Spoke environments.
+- [ ] Define application-specific governance and network attachment inputs.
+- [ ] Validate the end-to-end application onboarding workflow.
+- [ ] Revisit resource migration into the new application compartments after the demo.
 
 Exit criteria:
 Applications can be onboarded through a standardized process.
 
-### Phase 8 — Centralized IAM pipeline
+### Phase 8 — Centralized IAM pipelines
 
-Status: IN PROGRESS
+Status: COMPLETED — INITIAL POC IMPLEMENTATION
 
 #### Platform IAM Self-Service
 
@@ -242,41 +255,42 @@ Status: IN PROGRESS
 - [x] Separate plan and apply workflows.
 - [x] Generate and retain reviewed OpenTofu plan artifacts.
 - [x] Verify remote state after deployment with a fresh no-drift plan.
-- [x] Rename dedicated Platform IAM workflows.
-- [x] Align workflow concurrency groups and validate the renamed source workflow path.
-- [x] Successfully execute the renamed Platform IAM plan workflow and confirm a no-change plan.
-- [ ] Support existing-user onboarding.
+- [x] Protect apply through a GitHub Environment with reviewer approval.
+- [ ] Support existing-user onboarding and additional lifecycle operations.
 
 #### Application IAM Self-Service
 
-- [ ] Implement separate application IAM workflow.
-- [ ] Define application-specific users and groups.
-- [ ] Define approved application roles.
-- [ ] Enforce application compartment boundaries.
-- [ ] Prevent cross-application and platform privilege escalation.
+- [x] Implement a separate application IAM request workflow.
+- [x] Support APP-DEV and APP-TEST selection.
+- [x] Define developer, operator and read-only application roles.
+- [x] Create six application-specific IAM groups.
+- [x] Assign existing OCI users to approved application groups.
+- [x] Separate validation, plan and reviewer-approved apply workflows.
+- [x] Use a dedicated remote state.
+- [ ] Add further request metadata, lifecycle operations and security validation.
 
-#### IAM Policy Management
+#### OCI IAM Policy Management
 
-- [ ] Implement separate OCI IAM policy management workflow.
-- [ ] Create central policy and permission catalog.
-- [ ] Manage policy definitions as code.
-- [ ] Implement controlled policy deployment.
-- [ ] Preserve existing Core Landing Zone foundation policies.
+- [x] Implement a separate OpenTofu policy-management stack.
+- [x] Create six application role policies scoped to APP-DEV-CMP and APP-TEST-CMP.
+- [x] Create a separate shared network-use policy in TOP-CMP.
+- [x] Use dedicated remote state and plan artifact.
+- [x] Protect apply through a GitHub Environment with reviewer approval.
+- [x] Successfully deploy seven policies.
+- [ ] Implement custom OCI IAM policy statement validation.
+- [ ] Detect wildcard, excessive and unauthorized cross-scope permissions.
 
-#### IAM Security and Governance
+Known POC limitation:
 
-- [ ] Implement custom OCI IAM policy validation.
-- [ ] Detect wildcard and excessive permissions.
-- [ ] Detect unauthorized tenancy-wide policies.
-- [ ] Detect cross-application access.
-- [ ] Integrate Checkov.
-- [ ] Integrate OPA/Conftest.
-- [ ] Implement approval and audit controls.
+The shared network policy grants both application developer groups use virtual-network-family in NETWORK-CMP. This is broader than a narrowly scoped network-use permission and does not provide strict network isolation. It does not grant network administration. Production implementation should narrow this permission to the required network resources and actions.
+
+Identity integration boundary:
+
+OCI legacy IAM user creation and group membership do not provision Identity Domain login, corporate SSO or MFA. SSO and MFA remain integration points with the existing corporate identity platform and are intentionally outside this POC's implementation scope.
 
 Exit criteria:
-Platform and application IAM lifecycle management and
-policy deployment are independently controlled, reviewed,
-validated and auditable.
+Platform IAM, Application IAM and IAM Policy Management are independently
+controlled, reviewed, validated and auditable.
 
 ### Phase 9 — Golden Image Factory
 
@@ -313,18 +327,19 @@ Status: NOT STARTED
 Exit criteria:
 The deployment lifecycle is repeatable, controlled and auditable.
 
-## 5. Monday demonstration scope
+## 5. POC demonstration scope
 
 The initial demonstration should focus on:
 
 1. Repository structure and architecture.
 2. Oracle Core Landing Zone integration.
-3. POC compartment and network design.
-4. Hub-and-spoke isolation approach.
-5. Governance and security design.
-6. CI/CD validation workflow.
-7. Golden Image Factory architecture.
-8. Roadmap towards production readiness.
+3. Compartment hierarchy and remote state isolation.
+4. Hub-and-spoke networking with centralized NVA egress design.
+5. Platform IAM Self-Service.
+6. Application IAM Self-Service.
+7. OCI IAM Policy Management.
+8. Governance Policy pipeline as it is implemented and verified.
+9. Golden Image Factory architecture and production roadmap.
 
 Only verified capabilities should be presented as implemented.
 Items still under design or validation must be identified accordingly.
@@ -345,8 +360,11 @@ Items still under design or validation must be identified accordingly.
 |------|--------|
 | 2026-12-05 | Established consolidated implementation roadmap and repository strategy |
 | 2026-12-05 | Recorded successful OpenTofu 1.13.11 initialization and validation of Oracle Core Landing Zone v1.6.1 root configuration |
-| 2026-12-09 | Successfully demonstrated OCI IAM user creation and approved group membership through separate plan/apply GitHub Actions workflows; fresh OpenTofu plan confirmed no drift |
+
 | 2026-12-09 | Renamed both Platform IAM workflows and verified matching concurrency groups plus the approved-apply source workflow path |
 | 2026-12-09 | Successfully ran the renamed Platform IAM plan workflow; existing test-user and group membership refreshed with no infrastructure changes |
-| 2026-12-09 | Started separation of Platform IAM, Application IAM and IAM Policy Management pipelines |
+| 2026-12-09 | Deployed and verified Platform IAM Self-Service plan/apply workflows with protected approval |
+| 2026-12-09 | Deployed Application IAM Self-Service with six application groups and approved APP-DEV/APP-TEST memberships |
+| 2026-12-09 | Deployed seven OCI IAM policies through the independent IAM Policy Management pipeline |
+| 2026-12-09 | Recorded the dedicated stacks/20-governance implementation scope and governance pipeline roadmap |
 | 2026-12-09 | Created and applied six environment compartments through the dedicated OpenTofu stack with a separate remote state; plan and apply showed 6 adds, 0 changes and 0 destroys |
