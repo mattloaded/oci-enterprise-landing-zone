@@ -152,10 +152,15 @@ jobs:
           tofu plan -input=false -no-color -out=iam.tfplan
           tofu show -no-color iam.tfplan | tee iam-plan.txt
 
-      - name: Upload plan report
+      - name: Upload reviewed IAM plan
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: iam-plan-${{ github.run_number }}
-          path: stacks/60-iam/iam-plan.txt
+          name: iam-plan-${{ github.run_id }}
+          path: |
+            stacks/60-iam/iam.tfplan
+            stacks/60-iam/iam-plan.txt
+            stacks/60-iam/.terraform.lock.hcl
+          include-hidden-files: true
           retention-days: 1
+
