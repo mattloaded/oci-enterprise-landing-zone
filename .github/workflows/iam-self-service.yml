@@ -128,7 +128,7 @@ jobs:
 
       - name: Initialize remote state
         working-directory: stacks/60-iam
-        run: tofu init -input=false
+        run: tofu init -upgrade -input=false
 
       - name: Validate Terraform configuration
         working-directory: stacks/60-iam
