@@ -1,0 +1,154 @@
+
+name: OCI IAM Policies - Validate and Plan
+
+on:
+  workflow_dispatch:
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "stacks/66-iam-policies/**"
+
+  push:
+    branches:
+      - main
+    paths:
+      - "stacks/66-iam-policies/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-iam-policies-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate IAM Policy Configuration
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Generate Linux provider checksum
+        working-directory: stacks/66-iam-policies
+        run: tofu providers lock -platform=linux_amd64
+
+      - name: Check OpenTofu formatting
+        working-directory: stacks/66-iam-policies
+        run: tofu fmt -check
+
+      - name: Initialize OpenTofu without remote backend
+        working-directory: stacks/66-iam-policies
+        run: tofu init -backend=false -input=false
+
+      - name: Validate OpenTofu configuration
+        working-directory: stacks/66-iam-policies
+        run: tofu validate
+
+  plan:
+    name: Generate IAM Policy Plan
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: ap-mumbai-1
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+      TF_VAR_app_dev_compartment_ocid: ocid1.compartment.oc1..aaaaaaaao5o6poeh4uu7kpjwbizssdqmpdkq5j3f2myhqgzcyed3cfuddfrq
+      TF_VAR_app_test_compartment_ocid: ocid1.compartment.oc1..aaaaaaaaj25c7ubxymemsoge56d4i3ffx2hvxzrif5pm6bedpx6h3jooix3q
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Generate Linux provider checksum
+        working-directory: stacks/66-iam-policies
+        run: tofu providers lock -platform=linux_amd64
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Check OpenTofu formatting
+        working-directory: stacks/66-iam-policies
+        run: tofu fmt -check
+
+      - name: Initialize remote state
+        working-directory: stacks/66-iam-policies
+        run: tofu init -input=false
+
+      - name: Validate OpenTofu configuration
+        working-directory: stacks/66-iam-policies
+        run: tofu validate
+
+      - name: Generate IAM Policy plan
+        working-directory: stacks/66-iam-policies
+        run: |
+          set -euo pipefail
+
+          tofu plan \
+            -input=false \
+            -no-color \
+            -lock-timeout=5m \
+            -out=iam-policies.tfplan
+
+          tofu show -no-color iam-policies.tfplan | tee iam-policies-plan.txt
+
+      - name: Upload reviewed IAM Policy plan
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iam-policies-plan-${{ github.run_id }}
+          path: |
+            stacks/66-iam-policies/iam-policies.tfplan
+            stacks/66-iam-policies/iam-policies-plan.txt
+            stacks/66-iam-policies/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 1
