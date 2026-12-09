@@ -116,13 +116,13 @@ jobs:
 
           chmod 600 "$HOME/.oci/config"
 
-      - name: Check OpenTofu formatting
-        working-directory: stacks/66-iam-policies
-        run: tofu fmt -check
-
       - name: Initialize remote state
         working-directory: stacks/66-iam-policies
         run: tofu init -input=false
+
+      - name: Check OpenTofu formatting
+        working-directory: stacks/66-iam-policies
+        run: tofu fmt -check
 
       - name: Validate OpenTofu configuration
         working-directory: stacks/66-iam-policies
