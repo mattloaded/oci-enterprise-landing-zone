@@ -1,0 +1,157 @@
+
+name: OCI Application IAM - Validate and Plan
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "stacks/65-app-iam/**"
+
+  push:
+    branches:
+      - main
+    paths:
+      - "stacks/65-app-iam/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-app-iam-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Application IAM Configuration
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Validate membership manifest JSON
+        run: |
+          set -euo pipefail
+          python3 -m json.tool \
+            stacks/65-app-iam/memberships.auto.tfvars.json \
+            > /dev/null
+
+      - name: Generate Linux provider checksum
+        working-directory: stacks/65-app-iam
+        run: tofu providers lock -platform=linux_amd64
+
+      - name: Check OpenTofu formatting
+        working-directory: stacks/65-app-iam
+        run: tofu fmt -check
+
+      - name: Initialize OpenTofu without remote backend
+        working-directory: stacks/65-app-iam
+        run: tofu init -backend=false -input=false
+
+      - name: Validate OpenTofu configuration
+        working-directory: stacks/65-app-iam
+        run: tofu validate
+
+  plan:
+    name: Generate Application IAM Plan
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: ap-mumbai-1
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Generate Linux provider checksum
+        working-directory: stacks/65-app-iam
+        run: tofu providers lock -platform=linux_amd64
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Check OpenTofu formatting
+        working-directory: stacks/65-app-iam
+        run: tofu fmt -check
+
+      - name: Initialize remote state
+        working-directory: stacks/65-app-iam
+        run: tofu init -input=false
+
+      - name: Validate OpenTofu configuration
+        working-directory: stacks/65-app-iam
+        run: tofu validate
+
+      - name: Generate Application IAM plan
+        working-directory: stacks/65-app-iam
+        run: |
+          set -euo pipefail
+
+          tofu plan \
+            -input=false \
+            -no-color \
+            -lock-timeout=5m \
+            -out=app-iam.tfplan
+
+          tofu show -no-color app-iam.tfplan | tee app-iam-plan.txt
+
+      - name: Upload reviewed Application IAM plan
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-iam-plan-${{ github.run_id }}
+          path: |
+            stacks/65-app-iam/app-iam.tfplan
+            stacks/65-app-iam/app-iam-plan.txt
+            stacks/65-app-iam/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 1
