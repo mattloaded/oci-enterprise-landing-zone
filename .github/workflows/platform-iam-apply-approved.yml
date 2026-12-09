@@ -37,6 +37,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Please run the approved-apply workflow from main."
+            exit 1
+          fi
 
           if ! [[ "$PLAN_RUN_ID" =~ ^[0-9]+$ ]]; then
             echo "Invalid plan run ID."
