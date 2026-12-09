@@ -3,8 +3,8 @@ terraform {
 
   required_providers {
     oci = {
-      source  = "hashicorp/oci"
-    #   version = "= 9.15.0"
+      source = "hashicorp/oci"
+      #   version = "= 9.15.0"
     }
   }
 }
