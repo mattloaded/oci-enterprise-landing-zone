@@ -27,10 +27,10 @@ module "core_lz" {
   hub_deployment_option = "VCN or on-premises connectivity routing via DRG (DRG will be created)"
 
   # Optional integrations remain disabled
-  enable_cloud_guard       = false
-  enable_security_zones    = false
-  create_budget            = false
-  
+  enable_cloud_guard    = false
+  enable_security_zones = false
+  create_budget         = false
+
   # centralize log management and monitoring
   enable_service_connector = true
 
