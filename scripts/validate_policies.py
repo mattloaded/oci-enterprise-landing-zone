@@ -108,11 +108,29 @@ def validate_fixture(test_path, allowed, restricted, scopes):
 
         group, verb, resource_type, compartment = match.groups()
 
-        if not group.startswith(expected_group_prefix):
+
+        role_group_names = {
+            "developer": "developer",
+            "operator": "operator",
+            "read_only": "readonly",
+        }
+
+        role_suffix = role_group_names.get(role)
+
+        if not role_suffix:
             errors.append((
-                "deny_cross_application_compartment_scope",
-                f"Group {group} does not belong to {application}.",
+                "invalid_role",
+                f"Unsupported application role: {role}.",
             ))
+        else:
+            expected_group = f"{expected_group_prefix}{role_suffix}-group"
+
+            if group != expected_group:
+                errors.append((
+                    "deny_invalid_role_group",
+                    f"Expected group {expected_group}, received {group}.",
+                ))
+
 
         if compartment.lower() != expected_compartment.lower():
             errors.append((
