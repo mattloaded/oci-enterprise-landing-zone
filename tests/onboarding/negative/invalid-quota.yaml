@@ -67,6 +67,9 @@ spec:
 
   governance:
     profile: poc-baseline
-    compute_quotas:\n      - compartment: ocipoc-dev-cmp\n        quota_name: standard-e2-micro-core-count-test\n        value: 2
+    compute_quotas:
+      - compartment: ocipoc-dev-cmp
+        quota_name: standard-e2-micro-core-count-test
+        value: 2
     cloud_guard:
       enabled: false
