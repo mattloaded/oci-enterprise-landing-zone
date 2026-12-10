@@ -46,11 +46,20 @@ A compartment-specific Compute quota baseline has been approved for the POC:
 | APP-DEV-CMP | `ocipoc-app-dev-cmp` | `VM.Standard.E2.1.Micro` | 4 |
 | APP-TEST-CMP | `ocipoc-app-test-cmp` | `VM.Standard.E2.1.Micro` | 4 |
 
-**Status:** Design accepted; implementation pending.
+**Status:** Deployed successfully through the protected governance apply workflow.
 
-The quota policies will be managed through OpenTofu in `stacks/20-governance`, using the existing governance plan and protected apply workflows. The exact OCI quota identifier and statement syntax must be verified against OCI's supported quota definitions before adding the policies.
+The `oci_limits_quota` resource is managed by OpenTofu in `stacks/20-governance`. It uses the OCI quota family `compute-core` and the supported shape quota name `standard-e2-micro-core-count`. The E2.1.Micro shape reports one OCPU, and each target compartment has a quota value of 4 for this shape-specific core quota.
 
-**Important:** These are shape-specific instance-count limits, not general OCPU limits. They do not limit other Compute shapes or establish a universal OCPU ceiling.
+The quota statements use nested compartment paths:
+- `ocipoc-poc-cmp:ocipoc-app-dev-cmp`
+- `ocipoc-poc-cmp:ocipoc-app-test-cmp`
+
+**Important:** This is a shape-specific core-count quota, not a universal Compute OCPU limit. It constrains the selected E2.1.Micro quota dimension; it does not constrain other Compute shapes.
+
+- Apply workflow run: `48512915717`
+- Result: 1 resource added, 0 changed, 0 destroyed.
+- Quota policy name: `poc-governance-compute-quotas`
+- Quota OCID: `ocid1.quota.oc1..aaaaaaaascqtn2xddsl542uu6mliy5jewba2i5dkj6d5xxvhugp6bfyc7zzq`
 
 See `docs/adr/0003-governance-quota-baseline.md` for the accepted decision, scope and deployment safeguards.
 
@@ -271,7 +280,7 @@ The subsequent protected apply completed successfully:
 - Result: successful
 - Apply summary: 7 added, 0 changed, 0 destroyed
 
-The apply run confirms that the defined-tag namespace and six tag definitions were deployed. It does not indicate that quota policies, mandatory tag enforcement, tag defaults or Cloud Guard were deployed.
+The tag apply confirms the defined-tag namespace and six tag definitions were deployed. The later quota apply (run `48512915717`) also successfully created the Compute quota policy. Mandatory tag enforcement, tag defaults and Cloud Guard have not been deployed.
 
 ## 7. Current implementation status
 
@@ -280,7 +289,7 @@ The apply run confirms that the defined-tag namespace and six tag definitions we
 | Governance OpenTofu stack and dedicated remote state configuration | Implemented |
 | Defined-tag namespace `poc-governance` and six tag definitions | Deployed and verified |
 | Mandatory tag enforcement and compartment tag defaults | Not implemented |
-| APP-DEV and APP-TEST E2.1.Micro instance-count quota baseline | Design accepted; implementation pending |
+| APP-DEV and APP-TEST E2.1.Micro shape-specific quota baseline | Deployed and verified (run `48512915717`) |
 | Cloud Guard assessment | Pending |
 | Security Zones impact assessment | Deferred / assessment only |
 | YAML permission allowlist and scope rules | Initial POC rules implemented |
@@ -298,7 +307,7 @@ The apply run confirms that the defined-tag namespace and six tag definitions we
 - The validator checks the configured pattern restrictions and the implemented application/network scope logic. Not every declarative `rule` entry in the YAML rule files is independently interpreted by the current Python implementation.
 - The current test fixtures demonstrate three specific cases. They do not prove that every possible unsafe OCI policy statement will be detected.
 - The shared application developer network permission currently uses `use virtual-network-family` in `NETWORK-CMP`. This is a documented POC simplification, not strict network isolation; production permissions should be narrowed.
-- The approved Compute quota baseline applies only to `VM.Standard.E2.1.Micro` instance counts. It does not impose a general OCPU ceiling or constrain other shapes. Exact OCI quota identifiers and statement syntax must be verified before implementation.
+- The deployed Compute quota uses quota family `compute-core` and quota name `standard-e2-micro-core-count`, with value 4 in each application compartment. It is specific to `VM.Standard.E2.1.Micro`; it is not a universal OCPU ceiling and does not constrain other shapes.
 - Cloud Guard is disabled in the existing Core Landing Zone configuration. Assess impact and prerequisites before proposing enablement.
 - Security Zones are not being deployed in this POC because restrictions may affect existing resources.
 - SSO and MFA remain integration points with the existing corporate identity platform and are outside this POC implementation.
@@ -306,16 +315,15 @@ The apply run confirms that the defined-tag namespace and six tag definitions we
 
 ## 9. Next steps
 
-1. Implement the accepted Compute quota baseline after verifying the exact OCI quota identifier and statement syntax.
+1. Assess Cloud Guard configuration, prerequisites, current tenancy state and impact before proposing any enablement.
 2. Extend the validator with stronger schema checks, additional OCI IAM statement cases and broader positive/negative tests.
 3. Populate the platform and application policy catalogs and connect catalog definitions to the validation process.
 4. Add Checkov and/or OPA/Conftest after defining the checks they should enforce.
 5. Assess defined-tag defaults and mandatory-tag strategy, including impact on target compartments.
-6. Assess Cloud Guard configuration and prerequisites before proposing any enablement.
-7. Evaluate OCI Security Zones separately after an impact review.
+6. Evaluate OCI Security Zones separately after an impact review.
 
 ## 10. Demo talk track
 
 A concise way to explain the capability:
 
-> The Governance Pipeline brings governance controls into the same Git-based operating model as the rest of the Landing Zone. We have deployed a standard defined-tag namespace and six governance tag keys. We validate application IAM policy rules using positive and negative tests, and use OpenTofu to generate reviewed plans for governance resources. Deployment is separate and protected by reviewer approval. The next implementation step is the approved compartment-specific Compute quota baseline, followed by further governance and security assessments. A successful plan does not automatically change the tenancy.
+> The Governance Pipeline brings governance controls into the same Git-based operating model as the rest of the Landing Zone. We have deployed a standard defined-tag namespace and six governance tag keys. We validate application IAM policy rules using positive and negative tests, and use OpenTofu to generate reviewed plans for governance resources. Deployment is separate and protected by reviewer approval. The defined-tag baseline and shape-specific Compute quota policy are deployed through reviewer-approved workflows. Cloud Guard assessment is the next governance/security activity; no Cloud Guard enablement has been performed. A successful plan does not automatically change the tenancy.
