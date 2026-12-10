@@ -243,7 +243,7 @@ than requiring operators to manually run individual stacks.
 - [ ] Document controlled change, expansion and decommission workflows; destructive teardown requires separate approval.
 
 Target compartment model:
-`ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp` and `ocipoc-prod-cmp` are direct children of the tenancy root. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` are legacy POC compartments and are excluded from new onboarding. Any retirement or migration requires dependency inventory and separate approval.
+`poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` are the desired target names for direct children of the tenancy root. The existing live OCI compartments retain their current `ocipoc-*` names during this POC; this is a naming change in target architecture/configuration only. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments beneath the existing live `ocipoc-poc-cmp` and are excluded from new onboarding. Any live rename, retirement or migration requires dependency inventory and separate approval.
 
 Target sequence:
 Request → input validation → compartment hierarchy → hub provisioning or
