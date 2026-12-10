@@ -83,13 +83,10 @@ spec:
         quota_name: standard-e2-micro-core-count
         value: 2
 
-      - compartment: ocipoc-app-test-cmp
-        quota_name: standard-e2-micro-core-count
-        value: 4
-
       - compartment: ocipoc-app-dev-cmp
         quota_name: standard-e2-micro-core-count
         value: 4
+
 
     cloud_guard:
       enabled: false
