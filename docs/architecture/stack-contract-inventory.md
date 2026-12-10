@@ -6,7 +6,7 @@
 
 ## 1. Purpose and boundary
 
-This document records the current stack responsibilities, inputs, outputs, state keys, dependencies, and onboarding readiness. It is an architecture inventory, not authorization to apply, destroy, rename, import, or recreate OCI resources.
+This document records the stack responsibilities, inputs, outputs, state keys, dependencies, and onboarding readiness. ADR 0005 authorizes an in-place rename of the four root-level environment compartments with OCIDs preserved, subject to the reviewed plan and explicit apply approval. This inventory does not authorize replacement, destruction, or recreation.
 
 The parent onboarding workflow must coordinate the existing stacks without combining their states.
 
@@ -37,13 +37,13 @@ All listed remote states use the `ocipoc-terraform-state` bucket. The `00-bootst
 
 ### 3.2 `15-compartments` — compartment foundation
 
-- **Responsibility:** Creates top-level `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp`, `ocipoc-prod-cmp`; creates nested legacy `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` under `ocipoc-poc-cmp`.
-- **Input:** `tenancy_ocid`.
-- **Output:** `environment_compartments` map containing IDs and names for all six compartments. Output is declared in `main.tf`; there is no separate `outputs.tf`.
-- **State:** `landing-zone/15-compartments/terraform.tfstate`.
+- **Responsibility:** Manages four root-level environment compartments with stable logical keys `poc`, `dev`, `nonprod`, and `prod`, plus the two legacy nested compartments `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` under the POC parent.
+- **Inputs:** `tenancy_ocid`, validated `compartments` map (`name`, `description`, `environment`), and shared `common_tags`.
+- **Outputs:** Structured `compartments` and `compartment_ids` maps keyed by stable logical key; a temporary compatibility output may remain during consumer migration.
+- **State:** `landing-zone/15-compartments/terraform.tfstate` (preserved).
 - **Dependency:** Tenancy root.
-- **Limitations:** All names and hierarchy are hardcoded; no onboarding YAML inputs. The two nested legacy compartments remain in the stack's desired configuration.
-- **Readiness:** Requires a request-driven contract. Proposed names `poc-cmp`, `dev-cmp`, `nonprod-cmp`, `prod-cmp` differ from current live `ocipoc-*` names. Decide adapt/import versus controlled replacement only after reviewing state and references.
+- **Migration:** Four existing root-level resources are mapped to the new `environment` resource instances with explicit moved blocks, then renamed in place to `poc-cmp`, `dev-cmp`, `nonprod-cmp`, and `prod-cmp`. Existing OCIDs must be preserved; zero replacements and zero destroys are permitted.
+- **Legacy boundary:** The two nested application compartments remain unchanged and managed in this stack; they are not part of the four-entry factory contract.
 
 ### 3.3 `10-core` — Oracle Core Landing Zone and networks
 
@@ -62,8 +62,8 @@ All listed remote states use the `ocipoc-terraform-state` bucket. The `00-bootst
 - **Outputs:** `governance_tag_namespace_id`, `governance_tag_namespace_name`, `governance_tag_ids`, `compute_quota_policy_id`, `compute_quota_policy_name`, `e2_micro_quota_names`, `e2_micro_default_ocpus`.
 - **State:** `landing-zone/20-governance/terraform.tfstate`.
 - **Dependencies:** Tenancy root and OCI Compute shape metadata.
-- **Limitations:** Quotas hardcoded to legacy nested `ocipoc-poc-cmp:ocipoc-app-dev-cmp` (value 2) and `ocipoc-poc-cmp:ocipoc-app-test-cmp` (value 4). No configurable quota profile/target map.
-- **Readiness:** Existing tag namespace can remain the POC baseline. Define target quota profiles separately; do not silently transfer legacy statements to new compartments.
+- **Quota scope:** The legacy nested APP-DEV and APP-TEST compartments retain values 2 and 4 respectively. Governance configuration now targets `poc-cmp:ocipoc-app-dev-cmp` and `poc-cmp:ocipoc-app-test-cmp`; plan/validation run `48562094186` succeeded, but apply is pending the parent rename.
+- **Readiness:** Existing tag namespace remains the POC baseline. These legacy shape-specific quota statements are not a general quota profile for root-level DEV/NONPROD/PROD.
 
 ### 3.5 `30-network-hub`, `40-platform`, `50-applications`
 
@@ -144,10 +144,10 @@ Rebuilding selected legacy-specific components is acceptable when it materially 
 | State bucket and remote state objects | Preserve | Required for stack ownership and recovery |
 | Shared Network Hub / DRG | Preserve and reuse | Existing shared networking is intended for this POC |
 | Oracle Core Landing Zone baseline | Preserve initially; assess separately | Other resources/stacks may depend on it |
-| Environment compartments | Inventory, then choose adapt/import or replace | Current names differ from proposed target names |
+| Environment compartments | Rename in place using existing state and moved blocks | Preserve all four existing OCIDs; zero replacements and zero destroys |
 | Legacy nested APP-DEV/APP-TEST compartments | Candidate for controlled retirement/rebuild | Do not match proposed target hierarchy |
 | Governance tag namespace | Preserve if suitable | Already deployed and useful |
-| Legacy quota statements | Replace only after target quota design | Current targets are legacy compartments |
+| Legacy quota statements | Preserve values and legacy child targets; update parent path after rename | Governance plan passed in run `48562094186`; apply remains pending |
 | Application IAM groups/policies | Candidate for clean rebuild/refactor | Hardcoded to legacy app names |
 | Temporary connectivity VM | Disable by default in onboarding | Avoid unnecessary cost and dependencies |
 
