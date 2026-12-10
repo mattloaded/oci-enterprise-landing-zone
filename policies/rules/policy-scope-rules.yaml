@@ -1,0 +1,42 @@
+# Defines where each IAM policy category is allowed to grant access.
+
+version: 1
+
+policy_scope_rules:
+  - name: app-dev-policy-scope
+    policy_category: application
+    application: app_dev
+    allowed_compartment: APP-DEV-CMP
+    allowed_scope: application_compartment
+
+  - name: app-test-policy-scope
+    policy_category: application
+    application: app_test
+    allowed_compartment: APP-TEST-CMP
+    allowed_scope: application_compartment
+
+  - name: shared-network-access
+    policy_category: application_network
+    allowed_compartment: NETWORK-CMP
+    allowed_scope: network_compartment
+    allowed_roles:
+      - developer
+
+  - name: platform-policy-scope
+    policy_category: platform
+    allowed_scope: platform_compartments
+    requires_platform_approval: true
+
+  - name: deny-tenancy-scope-for-applications
+    policy_category: application
+    denied_scope:
+      - tenancy
+      - root_compartment
+
+  - name: deny-cross-application-scope
+    policy_category: application
+    rule: deny_cross_application_compartment_scope
+
+  - name: deny-application-platform-administration
+    policy_category: application
+    rule: deny_platform_compartment_management
