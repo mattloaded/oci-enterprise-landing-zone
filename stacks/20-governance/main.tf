@@ -47,3 +47,22 @@ resource "oci_identity_tag" "governance" {
 
   freeform_tags = local.common_tags
 }
+
+
+# ---------------------------------------------------------
+# Compute quota governance
+# ---------------------------------------------------------
+
+resource "oci_identity_policy" "compute_quotas" {
+  compartment_id = var.tenancy_ocid
+
+  name        = "poc-governance-compute-quotas"
+  description = "Compute instance-count quotas for application compartments."
+
+  statements = [
+    "set compute quota standard-e2-micro-count to 4 in compartment ocipoc-app-dev-cmp",
+    "set compute quota standard-e2-micro-count to 4 in compartment ocipoc-app-test-cmp"
+  ]
+
+  freeform_tags = local.common_tags
+}
