@@ -2,6 +2,7 @@
 
 import argparse
 import ipaddress
+import json
 import sys
 from pathlib import Path
 
@@ -13,7 +14,20 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCHEMA = ROOT / "schemas" / "landing-zone-request.schema.json"
 DEFAULT_REQUEST = ROOT / "config" / "onboarding" / "poc-landing-zone.yaml"
 
-# POC-approved Compute quota names.
+TARGET_COMPARTMENTS = {
+    "ocipoc-poc-cmp",
+    "ocipoc-dev-cmp",
+    "ocipoc-nonprod-cmp",
+    "ocipoc-prod-cmp",
+}
+
+ENVIRONMENT_COMPARTMENTS = {
+    "POC": "ocipoc-poc-cmp",
+    "Dev": "ocipoc-dev-cmp",
+    "NonProd": "ocipoc-nonprod-cmp",
+    "Prod": "ocipoc-prod-cmp",
+}
+
 ALLOWED_QUOTAS = {
     "standard-e2-micro-core-count",
 }
@@ -39,15 +53,9 @@ def validate_schema(request, schema):
 def collect_compartments(compartments, parent=None):
     result = []
     for compartment in compartments:
-        result.append({
-            "name": compartment["name"],
-            "parent": parent,
-        })
+        result.append({"name": compartment["name"], "parent": parent})
         result.extend(
-            collect_compartments(
-                compartment.get("children", []),
-                compartment["name"],
-            )
+            collect_compartments(compartment.get("children", []), compartment["name"])
         )
     return result
 
@@ -58,9 +66,24 @@ def validate_compartments(request):
     compartments = collect_compartments(hierarchy)
 
     names = [item["name"].lower() for item in compartments]
-
     if len(names) != len(set(names)):
         errors.append("Duplicate compartment names found in hierarchy.")
+
+    root_names = {item["name"] for item in hierarchy}
+    if root_names != TARGET_COMPARTMENTS:
+        missing = sorted(TARGET_COMPARTMENTS - root_names)
+        unexpected = sorted(root_names - TARGET_COMPARTMENTS)
+        if missing:
+            errors.append(f"Target hierarchy is missing root compartments: {', '.join(missing)}.")
+        if unexpected:
+            errors.append(f"Unexpected root compartments in target hierarchy: {', '.join(unexpected)}.")
+
+    nested = [item["name"] for item in compartments if item["parent"] is not None]
+    if nested:
+        errors.append(
+            "The target model requires four direct tenancy-root compartments and no child compartments; "
+            f"nested compartments found: {', '.join(nested)}."
+        )
 
     return errors, {item["name"] for item in compartments}
 
@@ -73,7 +96,7 @@ def parse_network(value, label, errors):
         return None
 
 
-def validate_networking(request):
+def validate_networking(request, compartment_names):
     errors = []
     networking = request["spec"]["networking"]
     applications = networking["applications"]
@@ -88,33 +111,35 @@ def validate_networking(request):
             errors.append(f"Duplicate application name: {name}")
         app_names.add(name.lower())
 
-        vcn = parse_network(
-            app["vcn_cidr"],
-            f"{name} VCN",
-            errors,
-        )
+        environment = app["environment"]
+        expected_compartment = ENVIRONMENT_COMPARTMENTS[environment]
+        actual_compartment = app["compartment_name"]
 
+        if actual_compartment not in compartment_names:
+            errors.append(
+                f"{name} references unknown target compartment: {actual_compartment}."
+            )
+        if actual_compartment != expected_compartment:
+            errors.append(
+                f"{name} environment {environment} must target "
+                f"{expected_compartment}, not {actual_compartment}."
+            )
+
+        vcn = parse_network(app["vcn_cidr"], f"{name} VCN", errors)
         if vcn is None:
             continue
 
         app_networks.append((name, vcn))
-
         subnet_networks = []
 
         for tier, cidr in app["subnets"].items():
-            subnet = parse_network(
-                cidr,
-                f"{name} {tier} subnet",
-                errors,
-            )
-
+            subnet = parse_network(cidr, f"{name} {tier} subnet", errors)
             if subnet is None:
                 continue
 
             if subnet.version != vcn.version or not subnet.subnet_of(vcn):
                 errors.append(
-                    f"{name} {tier} subnet {subnet} is not contained "
-                    f"within VCN {vcn}."
+                    f"{name} {tier} subnet {subnet} is not contained within VCN {vcn}."
                 )
 
             subnet_networks.append((tier, subnet))
@@ -123,16 +148,14 @@ def validate_networking(request):
             for tier_b, subnet_b in subnet_networks[index + 1:]:
                 if subnet_a.overlaps(subnet_b):
                     errors.append(
-                        f"{name} subnet overlap: {tier_a} {subnet_a} "
-                        f"and {tier_b} {subnet_b}."
+                        f"{name} subnet overlap: {tier_a} {subnet_a} and {tier_b} {subnet_b}."
                     )
 
     for index, (name_a, network_a) in enumerate(app_networks):
         for name_b, network_b in app_networks[index + 1:]:
             if network_a.overlaps(network_b):
                 errors.append(
-                    f"Application VCN overlap: {name_a} {network_a} "
-                    f"and {name_b} {network_b}."
+                    f"Application VCN overlap: {name_a} {network_a} and {name_b} {network_b}."
                 )
 
     return errors
@@ -146,37 +169,29 @@ def validate_governance(request, compartment_names):
         compartment = quota["compartment"]
         quota_name = quota["quota_name"]
 
-        if compartment not in compartment_names:
+        if compartment not in TARGET_COMPARTMENTS or compartment not in compartment_names:
             errors.append(
-                f"Quota references unknown compartment: {compartment}."
+                f"Quota references a compartment outside the four-compartment target hierarchy: {compartment}."
             )
 
         if quota_name not in ALLOWED_QUOTAS:
-            errors.append(
-                f"Quota name is not approved for this POC: {quota_name}."
-            )
+            errors.append(f"Quota name is not approved for this POC: {quota_name}.")
 
         if quota["value"] < 1:
-            errors.append(
-                f"Quota value must be positive for {compartment}."
-            )
+            errors.append(f"Quota value must be positive for {compartment}.")
 
     return errors
 
 
 def validate_request(request, schema):
     errors = validate_schema(request, schema)
-
-    # Semantic checks require the expected structure.
     if errors:
         return errors
 
     compartment_errors, compartment_names = validate_compartments(request)
     errors.extend(compartment_errors)
-
-    errors.extend(validate_networking(request))
+    errors.extend(validate_networking(request, compartment_names))
     errors.extend(validate_governance(request, compartment_names))
-
     return errors
 
 
@@ -184,26 +199,17 @@ def main():
     parser = argparse.ArgumentParser(
         description="Validate an OCI Landing Zone onboarding request."
     )
-    parser.add_argument(
-        "--request",
-        type=Path,
-        default=DEFAULT_REQUEST,
-        help="Path to the onboarding YAML request.",
-    )
-    parser.add_argument(
-        "--schema",
-        type=Path,
-        default=DEFAULT_SCHEMA,
-        help="Path to the JSON schema.",
-    )
+    parser.add_argument("--request", type=Path, default=DEFAULT_REQUEST,
+                        help="Path to the onboarding YAML request.")
+    parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA,
+                        help="Path to the JSON schema.")
     args = parser.parse_args()
 
     try:
         request = load_yaml(args.request)
-        schema = load_yaml(args.schema) if args.schema.suffix in (".yaml", ".yml") else None
-
-        if schema is None:
-            import json
+        if args.schema.suffix in (".yaml", ".yml"):
+            schema = load_yaml(args.schema)
+        else:
             with args.schema.open(encoding="utf-8") as file:
                 schema = json.load(file)
 
@@ -233,10 +239,7 @@ def main():
     print(f"Request: {request['metadata']['name']}")
     print(f"Region: {request['spec']['tenancy']['region']}")
     print(f"Hub mode: {request['spec']['networking']['hub']['mode']}")
-    print(
-        "Applications: "
-        f"{len(request['spec']['networking']['applications'])}"
-    )
+    print(f"Applications: {len(request['spec']['networking']['applications'])}")
     print("Compartment hierarchy and governance references: valid")
     return 0
 
