@@ -41,7 +41,7 @@ The initial historical POC implementation covers:
 
 The deployed control is a **shape-specific core-count quota**, not a generic instance-count quota or a universal OCPU limit. Its targets are legacy POC compartments and must not be treated as the approved quota scope for future onboarding. The OCI shape data source reports `VM.Standard.E2.1.Micro` with `ocpus = 1` and the supported quota name `standard-e2-micro-core-count`. The quota family is `compute-core`.
 
-The quota statements target nested compartments using full paths: `ocipoc-poc-cmp:ocipoc-app-dev-cmp` and `ocipoc-poc-cmp:ocipoc-app-test-cmp`. APP-DEV-CMP receives a quota value of 2 and APP-TEST-CMP receives a quota value of 4. This limits the selected E2.1.Micro quota dimension; it does not constrain other Compute shapes. Do not describe this as a universal four-instance ceiling.
+The deployed baseline was originally applied to `ocipoc-poc-cmp:ocipoc-app-dev-cmp` (value 2) and `ocipoc-poc-cmp:ocipoc-app-test-cmp` (value 4). The repository configuration has now been updated to the target paths `poc-cmp:ocipoc-app-dev-cmp` and `poc-cmp:ocipoc-app-test-cmp` to follow the approved in-place rename of the POC parent compartment. Governance plan workflow run `48562094186` completed successfully; this is plan/validation evidence only, not an apply. Apply the quota statement update after the parent compartment has been renamed, then verify the live policy paths. This limits the selected E2.1.Micro quota dimension; it does not constrain other Compute shapes. Do not describe this as a universal four-instance ceiling.
 
 ## 5. Implementation ownership
 
@@ -86,9 +86,9 @@ This live configuration is the implemented baseline. The original 4/4 value in t
 
 ## 8. Relationship to the target compartment architecture
 
-The target organizational model uses the desired names `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` directly beneath the tenancy root. The live OCI compartments retain their existing `ocipoc-*` names during this POC. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments beneath the existing live `ocipoc-poc-cmp`.
+The approved target organizational model uses `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` directly beneath the tenancy root. The four existing root-level OCI compartments are approved for in-place renaming to those names while preserving their current OCIDs. The legacy `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` compartments remain beneath the renamed parent `poc-cmp`; their own names and OCIDs are not changed by this activity.
 
-This ADR preserves the actual deployed quota evidence for those legacy compartments. It does not authorize new workloads, IAM policies or quota statements to target them. Before retiring or migrating the legacy compartments, inventory the governance stack state, quota policy, IAM policy scopes and any resources. Any change to the quota policy must be made through a separately reviewed governance plan and approved apply.
+The governance configuration now expresses the quota paths as `poc-cmp:ocipoc-app-dev-cmp` and `poc-cmp:ocipoc-app-test-cmp`, retaining values 2 and 4. Workflow run `48562094186` successfully completed governance validation and plan generation. The quota policy has not been applied by that run. Coordinate the apply after the parent compartment rename, using the reviewed governance plan process, and verify the live quota statements. This change does not authorize new workloads or IAM policies to target the legacy application compartments. Their retirement or migration remains a separate activity requiring dependency inventory and explicit approval.
 
 ## 9. Limitations and future enhancements
 
