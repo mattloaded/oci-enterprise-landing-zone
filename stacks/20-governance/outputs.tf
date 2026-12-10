@@ -30,3 +30,8 @@ output "e2_micro_quota_names" {
   description = "OCI-supported quota names for VM.Standard.E2.1.Micro."
   value       = data.oci_core_shapes.e2_micro.shapes[0].quota_names
 }
+
+output "e2_micro_default_ocpus" {
+  description = "Default OCPU count for VM.Standard.E2.1.Micro."
+  value       = data.oci_core_shapes.e2_micro.shapes[0].ocpus
+}
