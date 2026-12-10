@@ -1,4 +1,3 @@
-
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mattloaded.github.io/oci-enterprise-landing-zone/schemas/landing-zone-request.schema.json",
@@ -6,7 +5,12 @@
   "description": "Versioned configuration contract for OCI Landing Zone onboarding.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
   "properties": {
     "apiVersion": {
       "const": "landingzone.oci/v1alpha1"
@@ -17,7 +21,11 @@
     "metadata": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "request_id", "owner"],
+      "required": [
+        "name",
+        "request_id",
+        "owner"
+      ],
       "properties": {
         "name": {
           "type": "string",
@@ -51,7 +59,10 @@
         "tenancy": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["region", "service_label"],
+          "required": [
+            "region",
+            "service_label"
+          ],
           "properties": {
             "region": {
               "type": "string",
@@ -66,7 +77,9 @@
         "compartments": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["hierarchy"],
+          "required": [
+            "hierarchy"
+          ],
           "properties": {
             "hierarchy": {
               "type": "array",
@@ -80,15 +93,24 @@
         "networking": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["hub", "applications"],
+          "required": [
+            "hub",
+            "applications"
+          ],
           "properties": {
             "hub": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["mode", "name"],
+              "required": [
+                "mode",
+                "name"
+              ],
               "properties": {
                 "mode": {
-                  "enum": ["create", "reuse"]
+                  "enum": [
+                    "create",
+                    "reuse"
+                  ]
                 },
                 "name": {
                   "type": "string",
@@ -131,20 +153,31 @@
                     }
                   },
                   "then": {
-                    "required": ["vcn_cidr", "nva_subnet_cidr"],
+                    "required": [
+                      "vcn_cidr",
+                      "nva_subnet_cidr"
+                    ],
                     "not": {
-                      "required": ["existing"]
+                      "required": [
+                        "existing"
+                      ]
                     }
                   },
                   "else": {
-                    "required": ["existing"],
+                    "required": [
+                      "existing"
+                    ],
                     "not": {
                       "anyOf": [
                         {
-                          "required": ["vcn_cidr"]
+                          "required": [
+                            "vcn_cidr"
+                          ]
                         },
                         {
-                          "required": ["nva_subnet_cidr"]
+                          "required": [
+                            "nva_subnet_cidr"
+                          ]
                         }
                       ]
                     }
@@ -161,6 +194,7 @@
                 "required": [
                   "name",
                   "environment",
+                  "compartment_name",
                   "vcn_cidr",
                   "subnets"
                 ],
@@ -171,8 +205,8 @@
                   },
                   "environment": {
                     "enum": [
+                      "POC",
                       "Dev",
-                      "Test",
                       "NonProd",
                       "Prod"
                     ]
@@ -183,7 +217,11 @@
                   "subnets": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["web", "app", "db"],
+                    "required": [
+                      "web",
+                      "app",
+                      "db"
+                    ],
                     "properties": {
                       "web": {
                         "$ref": "#/$defs/cidr"
@@ -195,6 +233,10 @@
                         "$ref": "#/$defs/cidr"
                       }
                     }
+                  },
+                  "compartment_name": {
+                    "type": "string",
+                    "pattern": "^ocipoc-(poc|dev|nonprod|prod)-cmp$"
                   }
                 }
               }
@@ -204,7 +246,9 @@
         "identity": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["profile"],
+          "required": [
+            "profile"
+          ],
           "properties": {
             "profile": {
               "type": "string",
@@ -215,7 +259,11 @@
         "governance": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["profile", "compute_quotas", "cloud_guard"],
+          "required": [
+            "profile",
+            "compute_quotas",
+            "cloud_guard"
+          ],
           "properties": {
             "profile": {
               "type": "string",
@@ -248,7 +296,9 @@
             "cloud_guard": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["enabled"],
+              "required": [
+                "enabled"
+              ],
               "properties": {
                 "enabled": {
                   "type": "boolean"
@@ -268,7 +318,10 @@
     "compartment": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "description"],
+      "required": [
+        "name",
+        "description"
+      ],
       "properties": {
         "name": {
           "type": "string",
