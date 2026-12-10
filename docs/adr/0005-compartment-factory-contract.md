@@ -10,9 +10,9 @@
 
 The onboarding request defines four environment compartments directly beneath the OCI tenancy root: `poc-cmp`, `dev-cmp`, `nonprod-cmp`, and `prod-cmp`.
 
-The existing `stacks/15-compartments` stack instead hardcodes four top-level compartments named `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp`, and `ocipoc-prod-cmp`, plus two nested compartments, `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp`, beneath `ocipoc-poc-cmp`. It accepts only `tenancy_ocid` and exports all six through `environment_compartments`.
+The existing `stacks/15-compartments` stack manages four root-level compartments whose current live names are `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp`, and `ocipoc-prod-cmp`, plus two legacy nested compartments, `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp`, beneath the POC compartment. The factory refactor adopts stable logical keys and desired names `poc-cmp`, `dev-cmp`, `nonprod-cmp`, and `prod-cmp`.
 
-The target contract removes application-specific nested compartments. The POC permits a controlled rebuild where it simplifies implementation, but does not authorize unreviewed destruction or replacement.
+The accepted migration explicitly authorizes in-place renaming of the four existing root-level OCI compartments while preserving their existing OCIDs. It does not authorize deleting/recreating those compartments or retiring the two legacy nested application compartments. Any replacement or destruction remains out of scope and requires a separate decision and explicit approval.
 
 ## 2. Decision
 
@@ -169,7 +169,7 @@ moved {
 }
 ```
 
-A moved block updates Terraform's state address association; it does not rename or recreate the OCI object. The actual plan must establish whether the provider can update each name in place. If any top-level compartment is planned for replacement, stop and investigate; do not apply that plan without a separately reviewed and explicitly approved alternative.
+A moved block updates Terraform's state address association; it does not itself rename or recreate the OCI object. The provider plan must separately demonstrate that each existing compartment name changes in place. The approved migration outcome is four in-place name updates with all four existing OCIDs retained, zero creates, zero replacements, and zero destroys. If the plan shows any replacement, destroy, unexpected create, or OCID change, stop and investigate; do not apply.
 
 ## 6. Legacy nested compartment retirement
 
@@ -186,13 +186,14 @@ Migrate or deliberately retire these resources through their owning stacks befor
 
 | Gate | Required evidence | Proceed when |
 |---|---|---|
-| A — Inventory | Current state plus live inventory for all six compartments | Every managed compartment and parent OCID is accounted for |
-| B — Dependencies | Repository references, governance state, IAM state, live resources | No dependency is unhandled |
-| C — Refactor | New variables, validation, `for_each`, outputs, address moves | Configuration validates and mappings are explicit |
-| D — Plan | Plan against existing backend key | Four top-level OCIDs are preserved; no unapproved replacement/destruction |
-| E — Consumers | Governance, application IAM, and policy stacks migrated | No active consumer requires nested compartments |
-| F — Retirement | Separate nested-compartment removal plan | Explicit approval and only intended resources are affected |
-| G — Verification | Terraform state and OCI inventory after changes | Four target root-level compartments and correct outputs are verified |
+| A — Inventory | Current state plus live inventory for all six compartments | Every managed compartment, OCID and parent relationship is accounted for |
+| B — Dependencies | Repository references, governance state, IAM state, quota policy and live resources | All references affected by the four root-compartment renames are identified; legacy child dependencies remain managed |
+| C — Refactor | New variables, validation, `for_each`, outputs and explicit address moves | Configuration validates and all four state mappings are explicit |
+| D — Compartment plan | Plan against the existing `15-compartments` backend key | Exactly four in-place name updates; all four original OCIDs retained; zero create, replacement or destroy actions |
+| E — Governance preparation | Updated quota statements and successful governance validation/plan | New parent path `poc-cmp` is configured and the governance plan is reviewed; apply is coordinated immediately after the compartment rename so the target path exists |
+| F — Apply and verify | Explicit approval, exact reviewed compartment plan, followed by governance quota update | Compartment rename completes without replacement; quota policy is then updated and verified against the new path |
+| G — Legacy retirement | Separate nested-compartment removal plan, if ever proposed | Explicit approval and only intended legacy resources are affected |
+| H — Verification | Terraform state, OCI inventory and live quota policy | Four root-level names/OCIDs and both legacy child paths are verified |
 
 ## 8. Backup and destructive-change safeguards
 
@@ -204,7 +205,7 @@ Before state migration or destructive operations:
 5. Require explicit human approval for every destroy or replacement action.
 6. Verify Terraform state and live OCI resources after applying.
 
-The POC's flexibility to rebuild selected components is not permission to destroy shared infrastructure or state storage.
+The POC's flexibility to rebuild selected components is not permission to destroy shared infrastructure or state storage. The approved in-place rename does not authorize replacement or deletion.
 
 ## 9. Consequences
 
@@ -213,7 +214,8 @@ The POC's flexibility to rebuild selected components is not permission to destro
 - Stable logical keys decouple downstream stacks from display names.
 - A single resource declaration reduces hardcoded duplication.
 - Stack state ownership and backend boundaries remain intact.
-- Legacy nested compartments can be retired in a controlled, auditable phase.
+- The four root-level compartment names can be aligned with the approved target naming contract without changing their OCIDs.
+- Legacy nested compartments remain separately managed and can only be retired in a controlled, auditable phase.
 
 **Trade-offs**
 - The onboarding workflow must transform the request hierarchy into the Terraform map.
@@ -223,4 +225,4 @@ The POC's flexibility to rebuild selected components is not permission to destro
 
 ## 10. Implementation boundary
 
-This ADR records the accepted design. It does not itself authorize or perform Terraform changes, state migration, OCI compartment renaming, deletion, or recreation. Begin implementation with a fresh repository, state, and live-resource review. Each stack continues to own only its own resources and remote state key. Destructive or replacement actions require separate plan review and explicit approval.
+This ADR authorizes the in-place rename of the four existing root-level compartments as described above, subject to a fresh plan review and explicit apply approval. It does not authorize deletion or recreation of those compartments, nor retirement of the nested legacy compartments. The governance quota configuration and plan must be prepared before the rename; apply the quota update after the new parent name exists, then verify the live policy. Each stack continues to own only its own resources and remote state key. Any destructive or replacement action requires a separate decision, plan review and explicit approval.
