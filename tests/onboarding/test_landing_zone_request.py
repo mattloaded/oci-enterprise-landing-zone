@@ -68,7 +68,7 @@ class TestLandingZoneRequest(unittest.TestCase):
     def test_application_environment_compartment_mismatch_is_rejected(self):
         self.assert_fixture_fails(
             "application-compartment-mismatch.yaml",
-            "must target ocipoc-nonprod-cmp",
+            "must target nonprod-cmp",
         )
 
 
