@@ -1,0 +1,88 @@
+apiVersion: landingzone.oci/v1alpha1
+kind: LandingZoneRequest
+
+metadata:
+  name: poc-landing-zone
+  request_id: POC-001
+  owner: platform-team
+  description: OCI Enterprise Landing Zone POC
+
+spec:
+  tenancy:
+    region: ap-mumbai-1
+    service_label: ocipoc
+
+  compartments:
+    hierarchy:
+      - name: ocipoc-poc-cmp
+        description: POC parent compartment
+        tags:
+          Environment: POC
+        children:
+          - name: ocipoc-app-dev-cmp
+            description: Development application compartment
+            tags:
+              Environment: POC
+              Workload: App-Dev
+
+          - name: ocipoc-app-test-cmp
+            description: Test application compartment
+            tags:
+              Environment: POC
+              Workload: App-Test
+
+      - name: ocipoc-dev-cmp
+        description: Development environment compartment
+        tags:
+          Environment: Dev
+
+      - name: ocipoc-nonprod-cmp
+        description: Non-production environment compartment
+        tags:
+          Environment: NonProd
+
+      - name: ocipoc-prod-cmp
+        description: Production environment compartment
+        tags:
+          Environment: Prod
+
+  networking:
+    hub:
+      mode: create
+      name: Network-Hub
+      vcn_cidr: 10.10.0.0/16
+      nva_subnet_cidr: 10.10.1.0/24
+
+    applications:
+      - name: App-Dev
+        environment: Dev
+        vcn_cidr: 10.20.0.0/16
+        subnets:
+          web: 10.20.0.0/20
+          app: 10.20.16.0/20
+          db: 10.20.32.0/20
+
+      - name: App-Test
+        environment: Test
+        vcn_cidr: 10.30.0.0/16
+        subnets:
+          web: 10.30.0.0/20
+          app: 10.30.16.0/20
+          db: 10.30.32.0/20
+
+  identity:
+    profile: application-standard
+
+  governance:
+    profile: poc-baseline
+    compute_quotas:
+      - compartment: ocipoc-app-dev-cmp
+        quota_name: standard-e2-micro-core-count
+        value: 2
+
+      - compartment: ocipoc-app-test-cmp
+        quota_name: standard-e2-micro-core-count
+        value: 4
+
+    cloud_guard:
+      enabled: false
