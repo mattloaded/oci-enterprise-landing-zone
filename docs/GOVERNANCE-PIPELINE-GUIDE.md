@@ -311,7 +311,7 @@ The tag apply confirms the defined-tag namespace and six tag definitions were de
 - Cloud Guard is disabled in the existing Core Landing Zone configuration. Assess impact and prerequisites before proposing enablement.
 - Security Zones are not being deployed in this POC because restrictions may affect existing resources.
 - SSO and MFA remain integration points with the existing corporate identity platform and are outside this POC implementation.
-- The target compartment hierarchy is `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp` and `ocipoc-prod-cmp`, directly beneath the tenancy root. Legacy `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` are excluded from new onboarding. Existing resources are not being migrated between compartments during the demo; resource migration or retirement requires dependency inventory and separate approval.
+- The desired target compartment names are `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp`, directly beneath the tenancy root. The live OCI compartments retain their existing `ocipoc-*` names during this POC; no live rename is included. Legacy `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain under the existing live `ocipoc-poc-cmp` and are excluded from new onboarding. Existing resources are not being migrated between compartments during the demo; resource migration, renaming or retirement requires dependency inventory and separate approval.
 
 ## 9. Next steps
 
