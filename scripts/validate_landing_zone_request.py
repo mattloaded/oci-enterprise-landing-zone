@@ -15,17 +15,17 @@ DEFAULT_SCHEMA = ROOT / "schemas" / "landing-zone-request.schema.json"
 DEFAULT_REQUEST = ROOT / "config" / "onboarding" / "poc-landing-zone.yaml"
 
 TARGET_COMPARTMENTS = {
-    "ocipoc-poc-cmp",
-    "ocipoc-dev-cmp",
-    "ocipoc-nonprod-cmp",
-    "ocipoc-prod-cmp",
+    "poc-cmp",
+    "dev-cmp",
+    "nonprod-cmp",
+    "prod-cmp",
 }
 
 ENVIRONMENT_COMPARTMENTS = {
-    "POC": "ocipoc-poc-cmp",
-    "Dev": "ocipoc-dev-cmp",
-    "NonProd": "ocipoc-nonprod-cmp",
-    "Prod": "ocipoc-prod-cmp",
+    "POC": "poc-cmp",
+    "Dev": "dev-cmp",
+    "NonProd": "nonprod-cmp",
+    "Prod": "prod-cmp",
 }
 
 ALLOWED_QUOTAS = {
