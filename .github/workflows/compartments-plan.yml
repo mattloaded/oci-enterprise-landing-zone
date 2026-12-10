@@ -28,6 +28,10 @@ jobs:
         with:
           tofu_version: "1.9.0"
 
+      - name: Generate Linux provider checksum
+        working-directory: stacks/15-compartments
+        run: tofu providers lock -platform=linux_amd64
+
       - name: Check OpenTofu formatting
         working-directory: stacks/15-compartments
         run: tofu fmt -check
