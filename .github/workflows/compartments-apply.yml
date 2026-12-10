@@ -1,0 +1,168 @@
+name: OCI Compartments - Apply Reviewed Plan
+
+on:
+  workflow_dispatch:
+    inputs:
+      plan_run_id:
+        description: "Successful plan workflow run ID"
+        required: true
+        default: "48565232232"
+        type: string
+      confirmation:
+        description: "Select APPLY to authorize the compartment changes"
+        required: true
+        default: "NO"
+        type: choice
+        options:
+          - "NO"
+          - "APPLY"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: oci-compartments-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    name: Apply Reviewed Compartment Plan
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: ap-mumbai-1
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+    steps:
+      - name: Require explicit apply confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$CONFIRMATION" != "APPLY" ]]; then
+            echo "Apply cancelled: select APPLY to authorize changes."
+            exit 1
+          fi
+
+      - name: Verify source plan workflow run
+        id: plan_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+        run: |
+          set -euo pipefail
+
+          run_json="$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${PLAN_RUN_ID}")"
+
+          status="$(jq -r '.status' <<< "$run_json")"
+          conclusion="$(jq -r '.conclusion' <<< "$run_json")"
+          branch="$(jq -r '.head_branch' <<< "$run_json")"
+          workflow_id="$(jq -r '.workflow_id' <<< "$run_json")"
+
+          if [[ "$status" != "completed" || "$conclusion" != "success" ]]; then
+            echo "The selected plan run did not complete successfully."
+            exit 1
+          fi
+
+          if [[ "$branch" != "main" ]]; then
+            echo "The selected plan was not generated from main."
+            exit 1
+          fi
+
+          if [[ "$workflow_id" != "448477890" ]]; then
+            echo "The selected run is not the compartment plan workflow."
+            exit 1
+          fi
+
+          head_sha="$(jq -r '.head_sha' <<< "$run_json")"
+
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+
+          echo "Verified plan run: $PLAN_RUN_ID"
+          echo "Source commit: $head_sha"
+
+      - name: Checkout exact source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.plan_run.outputs.head_sha }}
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Download reviewed plan artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compartments-plan-${{ inputs.plan_run_id }}
+          run-id: ${{ inputs.plan_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: stacks/15-compartments
+
+      - name: Verify downloaded plan files
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          test -s compartments.tfplan
+          test -s compartments-plan.txt
+          test -s .terraform.lock.hcl
+
+          echo "Reviewed plan and lock file are present."
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Initialize existing remote state
+        working-directory: stacks/15-compartments
+        run: tofu init -input=false -lockfile=readonly
+
+      - name: Apply reviewed compartment plan
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          tofu apply \
+            -input=false \
+            -no-color \
+            -lock-timeout=5m \
+            compartments.tfplan
+
+      - name: Display resulting compartment IDs
+        working-directory: stacks/15-compartments
+        run: tofu output -json compartment_ids
