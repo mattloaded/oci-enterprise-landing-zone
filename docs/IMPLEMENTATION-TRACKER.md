@@ -125,7 +125,7 @@ A secure and repeatable bootstrap process is available.
 Status: IN PROGRESS
 
 - [x] Create POC parent compartment under the tenancy root.
-- [x] Create POC application compartments (APP-DEV and APP-TEST) beneath POC.
+- [x] Create legacy POC application compartments (APP-DEV and APP-TEST) beneath POC; retained as historical resources, not part of the target hierarchy.
 - [x] Create DEV, NONPROD and PROD environment compartments under the tenancy root.
 - [x] Apply baseline freeform tags to the new environment compartments.
 - [x] Isolate compartment deployment in the dedicated `stacks/15-compartments` OpenTofu stack and remote state.
@@ -198,7 +198,7 @@ Initial POC scope:
 - [x] Create the OCI defined tag namespace `poc-governance`.
 - [x] Define six standard governance tag keys: Environment, Application, Owner, CostCenter, ManagedBy and DataClassification.
 - [ ] Configure defined tag defaults on selected compartments.
-- [x] Deploy shape-specific Compute quota policy for `VM.Standard.E2.1.Micro` in APP-DEV-CMP and APP-TEST-CMP.
+- [x] Deploy the initial shape-specific Compute quota policy for `VM.Standard.E2.1.Micro` in the legacy APP-DEV-CMP and APP-TEST-CMP compartments (historical POC baseline; not the target governance scope).
 - [ ] Assess Cloud Guard configuration, prerequisites and current tenancy state.
 - [ ] Review the Cloud Guard impact and plan before enabling or changing it.
 - [x] Implement governance configuration validation and plan/apply CI/CD.
@@ -210,7 +210,7 @@ Deployment evidence (2026-12-10):
 
 - Defined-tag namespace and six tag definitions deployed successfully through run `48491217435` (7 added, 0 changed, 0 destroyed).
 - Shape-specific Compute quota deployed successfully through run `48512915717` (1 added, 0 changed, 0 destroyed).
-- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 2 in APP-DEV-CMP and 4 in APP-TEST-CMP (verified from the live OCI quota policy statements on 2026-12-10). The statements use nested compartment paths under `ocipoc-poc-cmp`.
+- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 2 in legacy APP-DEV-CMP and 4 in legacy APP-TEST-CMP (verified from live OCI quota policy statements on 2026-12-10). These statements use nested compartment paths under `ocipoc-poc-cmp` and are historical POC controls, not the target environment quota design.
 - Quota OCID: `ocid1.quota.oc1..aaaaaaaascqtn2xddsl542uu6mliy5jewba2i5dkj6d5xxvhugp6bfyc7zzq`.
 
 Governance boundaries and limitations:
@@ -247,7 +247,7 @@ its shared services are operationally validated.
 
 Status: IN PROGRESS
 
-- [x] Deploy initial App-Dev and App-Test VCNs and subnet tiers.
+- [x] Deploy initial App-Dev and App-Test VCNs and subnet tiers for the original POC network demonstration; their future compartment placement must follow the corrected environment model.
 - [x] Establish application-specific IAM groups and role assignments.
 - [ ] Implement parameterized application onboarding for new Hub-and-Spoke environments.
 - [ ] Build an application onboarding pipeline that consumes approved compartment, network, IAM and governance inputs.
@@ -278,9 +278,9 @@ Status: COMPLETED — INITIAL POC IMPLEMENTATION
 #### Application IAM Self-Service
 
 - [x] Implement a separate application IAM request workflow.
-- [x] Support APP-DEV and APP-TEST selection.
+- [x] Support the original APP-DEV and APP-TEST selections (legacy POC IAM scope; future requests must select approved environment compartments).
 - [x] Define developer, operator and read-only application roles.
-- [x] Create six application-specific IAM groups.
+- [x] Create six application-specific IAM groups for the original APP-DEV and APP-TEST scope (legacy POC implementation).
 - [x] Assign existing OCI users to approved application groups.
 - [x] Separate validation, plan and reviewer-approved apply workflows.
 - [x] Use a dedicated remote state.
@@ -289,7 +289,7 @@ Status: COMPLETED — INITIAL POC IMPLEMENTATION
 #### OCI IAM Policy Management
 
 - [x] Implement a separate OpenTofu policy-management stack.
-- [x] Create six application role policies scoped to APP-DEV-CMP and APP-TEST-CMP.
+- [x] Create six application role policies scoped to legacy APP-DEV-CMP and APP-TEST-CMP (existing deployed policies; do not extend this scope for new onboarding).
 - [x] Create a separate shared network-use policy in TOP-CMP.
 - [x] Use dedicated remote state and plan artifact.
 - [x] Protect apply through a GitHub Environment with reviewer approval.
@@ -329,7 +329,7 @@ for supported workload provisioning workflows.
 
 ### Phase 11 — End-to-end Landing Zone provisioning and onboarding pipelines
 
-Status: NOT STARTED — ROADMAP ADDED
+Status: IN PROGRESS — ARCHITECTURE DOCUMENTED; REQUEST ALIGNMENT NEXT
 
 Objective:
 Make new Landing Zone onboarding repeatable and largely self-service through
@@ -338,7 +338,7 @@ owned and independently state-managed.
 
 Planned capabilities:
 
-- [ ] Define a versioned Landing Zone request/configuration schema (environment, region, compartment hierarchy, CIDR plan, network profile, governance profile and approved owners).
+- [x] Define the initial versioned Landing Zone request schema and POC sample; align the sample and validator to the corrected environment hierarchy before provisioning integration.
 - [ ] Implement a compartment-factory pipeline that creates the parent compartment and pre-populated child compartments from approved templates.
 - [ ] Implement a Hub Landing Zone pipeline for hub provisioning or controlled insertion into an existing tenancy foundation.
 - [ ] Orchestrate hub networking dependencies, including VCN, DRG, attachments, route tables, gateways, shared subnets and required security controls.
@@ -350,6 +350,12 @@ Planned capabilities:
 - [ ] Add post-deployment verification, outputs/IDs, deployment summary and audit metadata.
 - [ ] Add safe retry/idempotency behavior and failure handling for partially completed onboarding.
 - [ ] Document onboarding, change, expansion and decommission workflows; destructive teardown must require separate explicit approval.
+
+Target compartment hierarchy:
+
+- `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp` and `ocipoc-prod-cmp` are direct children of the tenancy root.
+- `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` are legacy POC compartments beneath `ocipoc-poc-cmp`; they are not part of the target hierarchy and must not be used for new onboarding.
+- Do not delete or migrate legacy compartments/resources until IAM policies, quota statements, workloads and OpenTofu state references have been inventoried and an approved retirement/migration plan exists.
 
 Target workflow:
 Request/configuration → validate inputs → provision/verify compartments →
@@ -429,3 +435,4 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-10 | Deployed the `poc-governance` defined-tag namespace and six tag definitions through the protected governance pipeline |
 | 2026-12-10 | Deployed shape-specific `VM.Standard.E2.1.Micro` Compute quota policy for APP-DEV-CMP (2) and APP-TEST-CMP (4); Cloud Guard assessment is next |
 | 2026-12-10 | Added Phase 11 roadmap for end-to-end Landing Zone provisioning and onboarding pipelines covering compartment hierarchy, hub provisioning/insertion, spoke onboarding, IAM, governance and controlled orchestration |
+| 2026-12-10 | Documented the corrected root-level POC/DEV/NONPROD/PROD compartment model and classified APP-DEV/APP-TEST compartments as legacy POC resources pending dependency review and approved retirement/migration planning |
