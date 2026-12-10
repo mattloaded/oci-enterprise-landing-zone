@@ -48,10 +48,13 @@ spec:
 
   networking:
     hub:
-      mode: create
-      name: Network-Hub
-      vcn_cidr: 10.10.0.0/16
-      nva_subnet_cidr: 10.10.1.0/24
+      mode: reuse
+      name: Network-Hub-VCN
+      existing:
+        compartment_name: ocipoc-network-cmp
+        vcn_name: Network-Hub-VCN
+        drg_name: ocipoc-hub-drg
+
 
     applications:
       - name: App-Dev
