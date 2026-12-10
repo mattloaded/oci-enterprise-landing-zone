@@ -17,18 +17,18 @@ The existing Core Landing Zone connectivity test VM uses the shape `VM.Standard.
 
 ## 2. Decision
 
-The POC will introduce OCI Compute quota policies for the following application compartments:
+The initial POC introduced OCI Compute quota policies for the following legacy application compartments. These compartments were created during the earlier POC/IAM design and are not part of the subsequently adopted target environment hierarchy:
 
 | Target compartment | Compute shape | Maximum instance count |
 |---|---|---:|
 | APP-DEV-CMP (`ocipoc-app-dev-cmp`) | VM.Standard.E2.1.Micro | 2 |
 | APP-TEST-CMP (`ocipoc-app-test-cmp`) | VM.Standard.E2.1.Micro | 4 |
 
-The quota policy is managed through OpenTofu in `stacks/20-governance` and was successfully deployed through the protected governance apply workflow (run `48512915717`).
+The quota policy is managed through OpenTofu in `stacks/20-governance` and was successfully deployed through the protected governance apply workflow (run `48512915717`). This records the historical POC deployment; it does not establish the target quota policy for the root-level DEV, NONPROD or PROD compartments.
 
 ## 3. Scope
 
-The initial implementation covers:
+The initial historical POC implementation covers:
 
 - A shape-specific `compute-core` quota using `standard-e2-micro-core-count` for `VM.Standard.E2.1.Micro`.
 - Separate limits for APP-DEV-CMP and APP-TEST-CMP.
@@ -39,7 +39,7 @@ The initial implementation covers:
 
 ## 4. Important clarification
 
-The deployed control is a **shape-specific core-count quota**, not a generic instance-count quota or a universal OCPU limit. The OCI shape data source reports `VM.Standard.E2.1.Micro` with `ocpus = 1` and the supported quota name `standard-e2-micro-core-count`. The quota family is `compute-core`.
+The deployed control is a **shape-specific core-count quota**, not a generic instance-count quota or a universal OCPU limit. Its targets are legacy POC compartments and must not be treated as the approved quota scope for future onboarding. The OCI shape data source reports `VM.Standard.E2.1.Micro` with `ocpus = 1` and the supported quota name `standard-e2-micro-core-count`. The quota family is `compute-core`.
 
 The quota statements target nested compartments using full paths: `ocipoc-poc-cmp:ocipoc-app-dev-cmp` and `ocipoc-poc-cmp:ocipoc-app-test-cmp`. APP-DEV-CMP receives a quota value of 2 and APP-TEST-CMP receives a quota value of 4. This limits the selected E2.1.Micro quota dimension; it does not constrain other Compute shapes. Do not describe this as a universal four-instance ceiling.
 
@@ -84,6 +84,12 @@ The deployed OCI quota policy was queried on 2026-12-10. Its active statements c
 
 This live configuration is the implemented baseline. The original 4/4 value in the initial decision table was not the value ultimately applied to APP-DEV-CMP; the decision record is corrected here to match the deployed policy.
 
+## 8. Relationship to the target compartment architecture
+
+The target organizational model now uses `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp` and `ocipoc-prod-cmp` directly beneath the tenancy root. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments beneath `ocipoc-poc-cmp`.
+
+This ADR preserves the actual deployed quota evidence for those legacy compartments. It does not authorize new workloads, IAM policies or quota statements to target them. Before retiring or migrating the legacy compartments, inventory the governance stack state, quota policy, IAM policy scopes and any resources. Any change to the quota policy must be made through a separately reviewed governance plan and approved apply.
+
 ## 8. Limitations and future enhancements
 
 The initial POC is intentionally limited to one Compute shape.
@@ -99,8 +105,8 @@ Future enhancements may include:
 
 ## 9. Expected outcome
 
-The POC will demonstrate that application compartments have independently managed Compute consumption guardrails.
+The initial POC demonstrated independently managed Compute consumption guardrails in the legacy APP-DEV-CMP and APP-TEST-CMP compartments. A future environment-based quota baseline must be designed separately for the target hierarchy.
 
-APP-DEV-CMP and APP-TEST-CMP APP-DEV-CMP has a quota value of two and APP-TEST-CMP has a quota value of four for the `VM.Standard.E2.1.Micro` shape-specific core-count quota. This is not a guarantee of a universal maximum instance count across all shapes.
+For the historical POC baseline, APP-DEV-CMP has a quota value of two and APP-TEST-CMP has a quota value of four for the `VM.Standard.E2.1.Micro` shape-specific core-count quota. This is not a guarantee of a universal maximum instance count across all shapes.
 
 This is an initial governance control, not a complete production capacity-management strategy.
