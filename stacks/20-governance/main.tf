@@ -59,16 +59,15 @@ data "oci_core_shapes" "e2_micro" {
   shape          = "VM.Standard.E2.1.Micro"
 }
 
-
 resource "oci_limits_quota" "compute_quotas" {
   compartment_id = var.tenancy_ocid
 
   name        = "poc-governance-compute-quotas"
-  description = "Compute instance-count quotas for application compartments."
+  description = "Shape-specific Compute core quotas for application compartments."
 
   statements = [
-    "Set compute quota standard-e2-micro-count to 4 in compartment ocipoc-app-dev-cmp",
-    "Set compute quota standard-e2-micro-count to 4 in compartment ocipoc-app-test-cmp"
+    "Set compute-core quota standard-e2-micro-core-count to 4 in compartment ocipoc-poc-cmp:ocipoc-app-dev-cmp",
+    "Set compute-core quota standard-e2-micro-core-count to 4 in compartment ocipoc-poc-cmp:ocipoc-app-test-cmp"
   ]
 
   freeform_tags = local.common_tags
