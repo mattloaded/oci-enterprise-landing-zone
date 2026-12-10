@@ -108,6 +108,8 @@ through the selected OpenTofu CLI.
 Status: NOT STARTED
 
 - [ ] Define bootstrap architecture.
+- [ ] Design an end-to-end Landing Zone Provisioning pipeline with approved configuration inputs and environment profiles.
+- [ ] Define dependency ordering and orchestration across tenancy, compartment, hub/network, governance and application stacks.
 - [ ] Define state storage and access model.
 - [ ] Define state isolation by stack and environment.
 - [ ] Define CI identity and authentication model.
@@ -127,6 +129,8 @@ Status: IN PROGRESS
 - [x] Create DEV, NONPROD and PROD environment compartments under the tenancy root.
 - [x] Apply baseline freeform tags to the new environment compartments.
 - [x] Isolate compartment deployment in the dedicated `stacks/15-compartments` OpenTofu stack and remote state.
+- [ ] Build a parameterized compartment-factory pipeline to create the approved parent and pre-populated child-compartment hierarchy.
+- [ ] Validate compartment names, parent-child relationships, tags, ownership and idempotency before apply.
 - [ ] Define and validate final ownership/mapping of existing Core LZ shared compartments.
 - [ ] Define platform and application compartment access boundaries.
 - [x] Establish initial platform IAM foundation groups and policies through the Core LZ.
@@ -206,7 +210,7 @@ Deployment evidence (2026-12-10):
 
 - Defined-tag namespace and six tag definitions deployed successfully through run `48491217435` (7 added, 0 changed, 0 destroyed).
 - Shape-specific Compute quota deployed successfully through run `48512915717` (1 added, 0 changed, 0 destroyed).
-- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 4 in each target application compartment. The statements use nested compartment paths under `ocipoc-poc-cmp`.
+- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 2 in APP-DEV-CMP and 4 in APP-TEST-CMP (verified from the live OCI quota policy statements on 2026-12-10). The statements use nested compartment paths under `ocipoc-poc-cmp`.
 - Quota OCID: `ocid1.quota.oc1..aaaaaaaascqtn2xddsl542uu6mliy5jewba2i5dkj6d5xxvhugp6bfyc7zzq`.
 
 Governance boundaries and limitations:
@@ -228,6 +232,8 @@ Status: IN PROGRESS
 
 - [x] Deploy shared Core LZ compartments and shared networking foundation.
 - [x] Deploy centralized logging and service connector resources.
+- [ ] Build a Hub Landing Zone deployment pipeline to provision or attach the shared hub foundation and its required network components.
+- [ ] Add controlled hub insertion/registration into the end-to-end Landing Zone deployment workflow, including DRG, attachments, route tables and shared services as applicable.
 - [ ] Define platform service ownership and operational boundaries.
 - [ ] Complete monitoring and alerting architecture.
 - [ ] Validate log delivery and operational alerting.
@@ -244,6 +250,9 @@ Status: IN PROGRESS
 - [x] Deploy initial App-Dev and App-Test VCNs and subnet tiers.
 - [x] Establish application-specific IAM groups and role assignments.
 - [ ] Implement parameterized application onboarding for new Hub-and-Spoke environments.
+- [ ] Build an application onboarding pipeline that consumes approved compartment, network, IAM and governance inputs.
+- [ ] Automate spoke VCN/subnet creation and attachment to the approved shared hub/DRG through the pipeline.
+- [ ] Validate network CIDR uniqueness, route/DRG dependencies, security boundaries and environment-specific configuration before apply.
 - [ ] Define application-specific governance and network attachment inputs.
 - [ ] Validate the end-to-end application onboarding workflow.
 - [ ] Revisit resource migration into the new application compartments after the demo.
@@ -318,6 +327,47 @@ Exit criteria:
 Only approved and validated images are available
 for supported workload provisioning workflows.
 
+### Phase 11 — End-to-end Landing Zone provisioning and onboarding pipelines
+
+Status: NOT STARTED — ROADMAP ADDED
+
+Objective:
+Make new Landing Zone onboarding repeatable and largely self-service through
+approved GitHub Actions workflows, with OpenTofu stacks remaining independently
+owned and independently state-managed.
+
+Planned capabilities:
+
+- [ ] Define a versioned Landing Zone request/configuration schema (environment, region, compartment hierarchy, CIDR plan, network profile, governance profile and approved owners).
+- [ ] Implement a compartment-factory pipeline that creates the parent compartment and pre-populated child compartments from approved templates.
+- [ ] Implement a Hub Landing Zone pipeline for hub provisioning or controlled insertion into an existing tenancy foundation.
+- [ ] Orchestrate hub networking dependencies, including VCN, DRG, attachments, route tables, gateways, shared subnets and required security controls.
+- [ ] Implement an application/spoke onboarding pipeline that creates application compartments, VCNs and subnet tiers and attaches them to the approved hub.
+- [ ] Integrate IAM group/policy, tagging, quota and other governance baselines into the onboarding sequence.
+- [ ] Add preflight checks for naming, CIDR overlap, region subscription, compartment parentage, permissions and required configuration.
+- [ ] Generate separate plans per stack, retain exact reviewed plan artifacts and require protected-environment approval before each apply.
+- [ ] Preserve stack-level remote-state isolation and explicit ownership boundaries; do not combine unrelated stacks into one state.
+- [ ] Add post-deployment verification, outputs/IDs, deployment summary and audit metadata.
+- [ ] Add safe retry/idempotency behavior and failure handling for partially completed onboarding.
+- [ ] Document onboarding, change, expansion and decommission workflows; destructive teardown must require separate explicit approval.
+
+Target workflow:
+Request/configuration → validate inputs → provision/verify compartments →
+provision or register hub → onboard application spokes → apply IAM and governance
+baselines → post-deployment verification and handoff.
+
+Design constraints:
+- Reuse Oracle Core Landing Zone and existing stacks/modules wherever practical.
+- Keep the POC implementation minimal; introduce orchestration incrementally.
+- Keep hub/shared-network ownership separate from application spoke ownership.
+- Do not silently move existing resources or change existing IAM ownership.
+- Every apply remains plan-reviewed and approval-controlled.
+
+Exit criteria:
+A new application Landing Zone can be onboarded from a reviewed configuration
+through a controlled pipeline, with compartments, hub connectivity, network,
+IAM and governance baselines created and independently verifiable.
+
 ### Phase 10 — CI/CD and production readiness
 
 Status: NOT STARTED
@@ -377,4 +427,5 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-09 | Recorded the dedicated stacks/20-governance implementation scope and governance pipeline roadmap |
 | 2026-12-09 | Created and applied six environment compartments through the dedicated OpenTofu stack with a separate remote state; plan and apply showed 6 adds, 0 changes and 0 destroys |
 | 2026-12-10 | Deployed the `poc-governance` defined-tag namespace and six tag definitions through the protected governance pipeline |
-| 2026-12-10 | Deployed shape-specific `VM.Standard.E2.1.Micro` Compute quota policy for APP-DEV-CMP and APP-TEST-CMP; Cloud Guard assessment is next |
+| 2026-12-10 | Deployed shape-specific `VM.Standard.E2.1.Micro` Compute quota policy for APP-DEV-CMP (2) and APP-TEST-CMP (4); Cloud Guard assessment is next |
+| 2026-12-10 | Added Phase 11 roadmap for end-to-end Landing Zone provisioning and onboarding pipelines covering compartment hierarchy, hub provisioning/insertion, spoke onboarding, IAM, governance and controlled orchestration |

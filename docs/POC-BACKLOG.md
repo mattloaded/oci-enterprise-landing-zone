@@ -77,7 +77,7 @@ The governance stack has separate state and deployment ownership. It must not re
 
 Deployment evidence:
 - Defined-tag namespace and six tag definitions deployed in run `48491217435`.
-- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). It uses quota family `compute-core`, quota name `standard-e2-micro-core-count`, and value 4 for each target application compartment. The nested compartment paths begin with `ocipoc-poc-cmp`.
+- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). Its live OCI statements use quota family `compute-core`, quota name `standard-e2-micro-core-count`, with value 2 for APP-DEV-CMP and 4 for APP-TEST-CMP. The nested compartment paths begin with `ocipoc-poc-cmp`.
 
 Quota limitation:
 This is a shape-specific core-count quota for `VM.Standard.E2.1.Micro`, not a universal OCPU ceiling or a limit on other shapes.
@@ -201,3 +201,46 @@ policies/
 - Every infrastructure change requires plan review and explicit approval.
 - SSO and MFA integrate with the existing corporate identity platform rather than being recreated by this POC.
 - POC shortcuts and known limitations must be documented rather than presented as production-ready controls.
+
+## 9. End-to-End Landing Zone Provisioning and Onboarding Pipeline
+
+Objective: provide a repeatable, approval-controlled onboarding path so a new
+application Landing Zone can be provisioned from approved configuration rather
+than requiring operators to manually run individual stacks.
+
+### 9.1 Compartment factory
+
+- [ ] Define a versioned onboarding input schema and environment templates.
+- [ ] Create the parent compartment and pre-populated child compartments through a dedicated pipeline.
+- [ ] Validate compartment hierarchy, naming, tags, ownership and idempotency.
+- [ ] Publish compartment OCIDs as verified outputs for downstream stacks.
+
+### 9.2 Hub Landing Zone provisioning/insertion
+
+- [ ] Create a dedicated pipeline to provision the shared Hub Landing Zone or register/attach an approved existing hub.
+- [ ] Automate hub VCN, DRG, gateways, route tables, attachments, shared subnets and security dependencies as applicable.
+- [ ] Validate region, CIDR plan, routing dependencies and shared-network ownership.
+- [ ] Publish hub and DRG identifiers for application onboarding.
+
+### 9.3 Application/spoke onboarding
+
+- [ ] Create application/spoke compartments and VCN/subnet tiers from approved templates.
+- [ ] Attach each spoke to the approved shared hub/DRG.
+- [ ] Apply approved route tables, NSGs and service connectivity.
+- [ ] Validate CIDR uniqueness, isolation and permitted connectivity.
+- [ ] Integrate application IAM groups/policies, governance tags and quota profiles.
+
+### 9.4 Orchestration and deployment safety
+
+- [ ] Orchestrate the compartment, hub, spoke, IAM and governance pipelines in dependency order.
+- [ ] Keep independent OpenTofu state boundaries and stack ownership.
+- [ ] Validate all request inputs and generate separate plans per stack.
+- [ ] Retain exact plan artifacts and require protected GitHub Environment approval before apply.
+- [ ] Add post-deployment verification, outputs, audit metadata and deployment summary.
+- [ ] Handle retries and partial failures safely; do not automatically destroy successfully created infrastructure.
+- [ ] Document controlled change, expansion and decommission workflows; destructive teardown requires separate approval.
+
+Target sequence:
+Request → input validation → compartment hierarchy → hub provisioning or
+registration → application spoke onboarding → IAM/governance baselines →
+verification and handoff.
