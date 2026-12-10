@@ -195,6 +195,20 @@ Migrate or deliberately retire these resources through their owning stacks befor
 | G — Legacy retirement | Separate nested-compartment removal plan, if ever proposed | Explicit approval and only intended legacy resources are affected |
 | H — Verification | Terraform state, OCI inventory and live quota policy | Four root-level names/OCIDs and both legacy child paths are verified |
 
+### GitHub Actions plan workflow
+
+The plan-only workflow is `.github/workflows/compartments-plan.yml`. Run it manually from the repository's `main` branch using **Actions → OCI Compartments - Validate and Plan → Run workflow**.
+
+The workflow:
+- Runs formatting and OpenTofu validation first.
+- Initializes the existing `landing-zone/15-compartments/terraform.tfstate` backend using the existing OCI Object Storage credentials.
+- Generates a saved plan and readable plan output.
+- Enforces exactly four in-place updates, verifies each moved address and confirms that every existing compartment OCID is unchanged.
+- Fails closed if any other resource changes, replacement, creation, or destruction is planned.
+- Uploads the reviewed plan as a one-day artifact.
+
+The workflow is plan-only. It does not apply the plan. A separate apply workflow must be designed and reviewed only after the plan artifact and all four OCID checks have passed. The current CI baseline uses non-secret default values in `variables.tf`; a future onboarding integration should generate the map from the validated request rather than introducing a second editable source of truth.
+
 ## 8. Backup and destructive-change safeguards
 
 Before state migration or destructive operations:
