@@ -25,3 +25,8 @@ output "compute_quota_policy_name" {
   description = "Name of the application Compute quota."
   value       = oci_limits_quota.compute_quotas.name
 }
+
+output "e2_micro_quota_names" {
+  description = "OCI-supported quota names for VM.Standard.E2.1.Micro."
+  value       = data.oci_core_shapes.e2_micro.shapes[0].quota_names
+}
