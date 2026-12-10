@@ -353,8 +353,9 @@ Planned capabilities:
 
 Target compartment hierarchy:
 
-- `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp` and `ocipoc-prod-cmp` are direct children of the tenancy root.
-- `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` are legacy POC compartments beneath `ocipoc-poc-cmp`; they are not part of the target hierarchy and must not be used for new onboarding.
+- `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` are the desired target names for direct children of the tenancy root.
+- The existing live OCI compartments retain their current `ocipoc-*` names during this POC; no live rename or state/policy change is included in this naming update.
+- `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments beneath the existing live `ocipoc-poc-cmp`; they are not part of the target hierarchy and must not be used for new onboarding.
 - Do not delete or migrate legacy compartments/resources until IAM policies, quota statements, workloads and OpenTofu state references have been inventoried and an approved retirement/migration plan exists.
 
 Target workflow:
