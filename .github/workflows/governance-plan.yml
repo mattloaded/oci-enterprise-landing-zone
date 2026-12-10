@@ -10,12 +10,14 @@ on:
     paths:
       - "stacks/20-governance/**"
       - ".github/workflows/governance-plan.yml"
+      - "policies/**"
 
   push:
     branches:
       - main
     paths:
       - "stacks/20-governance/**"
+      - "policies/**"
       - ".github/workflows/governance-plan.yml"
 
 permissions:
