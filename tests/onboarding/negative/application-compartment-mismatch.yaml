@@ -1,0 +1,75 @@
+apiVersion: landingzone.oci/v1alpha1
+kind: LandingZoneRequest
+
+metadata:
+  name: poc-landing-zone
+  request_id: POC-001
+  owner: platform-team
+  description: OCI Enterprise Landing Zone POC using the four-compartment target hierarchy
+
+spec:
+  tenancy:
+    region: ap-mumbai-1
+    service_label: ocipoc
+
+  compartments:
+    hierarchy:
+      - name: ocipoc-poc-cmp
+        description: Proof-of-concept environment compartment
+        tags:
+          Environment: POC
+
+      - name: ocipoc-dev-cmp
+        description: Development environment compartment
+        tags:
+          Environment: Dev
+
+      - name: ocipoc-nonprod-cmp
+        description: Non-production environment compartment
+        tags:
+          Environment: NonProd
+
+      - name: ocipoc-prod-cmp
+        description: Production environment compartment
+        tags:
+          Environment: Prod
+
+  networking:
+    hub:
+      mode: reuse
+      name: Network-Hub-VCN
+      existing:
+        compartment_name: ocipoc-network-cmp
+        vcn_name: Network-Hub-VCN
+        drg_name: ocipoc-hub-drg
+
+    applications:
+      - name: App-Dev
+        environment: Dev
+        compartment_name: ocipoc-dev-cmp
+        vcn_cidr: 10.20.0.0/16
+        subnets:
+          web: 10.20.0.0/20
+          app: 10.20.16.0/20
+          db: 10.20.32.0/20
+
+      - name: App-Test
+        environment: NonProd
+        compartment_name: ocipoc-dev-cmp
+        vcn_cidr: 10.30.0.0/16
+        subnets:
+          web: 10.30.0.0/20
+          app: 10.30.16.0/20
+          db: 10.30.32.0/20
+
+  identity:
+    profile: application-standard
+
+  governance:
+    profile: poc-baseline
+    compute_quotas:
+      - compartment: ocipoc-dev-cmp
+        quota_name: standard-e2-micro-core-count-test
+        value: 2
+    cloud_guard:
+      enabled: false
