@@ -1,0 +1,66 @@
+# Approved OCI permissions for the Landing Zone POC.
+# These are the only permission combinations policy authors may request.
+
+version: 1
+
+allowed_permissions:
+  - name: app-developer-compute
+    role: developer
+    resource_type: instance-family
+    verb: manage
+    scope: application_compartment
+
+  - name: app-developer-storage
+    role: developer
+    resource_type: volume-family
+    verb: manage
+    scope: application_compartment
+
+  - name: app-developer-object-storage
+    role: developer
+    resource_type: object-family
+    verb: manage
+    scope: application_compartment
+
+  - name: app-operator-compute
+    role: operator
+    resource_type: instances
+    verb: use
+    scope: application_compartment
+
+  - name: app-operator-block-volume
+    role: operator
+    resource_type: volumes
+    verb: use
+    scope: application_compartment
+
+  - name: app-operator-object-storage
+    role: operator
+    resource_type: object-family
+    verb: read
+    scope: application_compartment
+
+  - name: app-readonly-compute
+    role: read_only
+    resource_type: instance-family
+    verb: read
+    scope: application_compartment
+
+  - name: app-readonly-block-volume
+    role: read_only
+    resource_type: volume-family
+    verb: read
+    scope: application_compartment
+
+  - name: app-readonly-object-storage
+    role: read_only
+    resource_type: object-family
+    verb: read
+    scope: application_compartment
+
+  - name: app-developer-network-use
+    role: developer
+    resource_type: virtual-network-family
+    verb: use
+    scope: network_compartment
+    shared_access: true
