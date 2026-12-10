@@ -65,15 +65,22 @@ The governance stack has separate state and deployment ownership. It must not re
 
 ### 2.1 Initial POC capabilities
 
-- [ ] Create an OCI defined tag namespace.
-- [ ] Define standard governance tag keys.
+- [x] Create the OCI defined tag namespace `poc-governance`.
+- [x] Define six standard governance tag keys: Environment, Application, Owner, CostCenter, ManagedBy and DataClassification.
 - [ ] Configure defined tag defaults on selected compartments.
-- [ ] Implement OCI quota policies for resource-consumption guardrails.
+- [x] Deploy shape-specific Compute quota policy for `VM.Standard.E2.1.Micro` in APP-DEV-CMP and APP-TEST-CMP.
 - [ ] Assess Cloud Guard configuration and prerequisites.
 - [ ] Review Cloud Guard plan and impact before enabling or changing it.
 - [ ] Implement governance configuration validation in CI/CD.
 - [ ] Add separate plan and reviewer-approved apply workflows.
 - [ ] Document governance exceptions and approval requirements.
+
+Deployment evidence:
+- Defined-tag namespace and six tag definitions deployed in run `48491217435`.
+- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). It uses quota family `compute-core`, quota name `standard-e2-micro-core-count`, and value 4 for each target application compartment. The nested compartment paths begin with `ocipoc-poc-cmp`.
+
+Quota limitation:
+This is a shape-specific core-count quota for `VM.Standard.E2.1.Micro`, not a universal OCPU ceiling or a limit on other shapes.
 
 Tagging approach:
 Preserve existing freeform tags. Introduce defined tags as an additional governance standard; do not force a disruptive migration of existing resources during the POC.
@@ -174,8 +181,8 @@ policies/
 1. Stabilize the initial Platform IAM Self-Service pipeline.
 2. Complete Application IAM Self-Service.
 3. Complete the independent OCI IAM Policy Management pipeline.
-4. Implement the Governance Policy pipeline in stacks/20-governance, starting with defined tags.
-5. Add quota guardrails and assess Cloud Guard.
+4. Implement the Governance Policy pipeline in stacks/20-governance, including defined tags and the initial Compute quota baseline.
+5. Assess Cloud Guard configuration and prerequisites; review impact before any enablement.
 6. Introduce custom OCI IAM policy validation.
 7. Integrate Checkov and OPA/Conftest.
 8. Add independent approvals, audit reporting and scheduled governance scans.
