@@ -90,7 +90,7 @@ The target organizational model now uses `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `oc
 
 This ADR preserves the actual deployed quota evidence for those legacy compartments. It does not authorize new workloads, IAM policies or quota statements to target them. Before retiring or migrating the legacy compartments, inventory the governance stack state, quota policy, IAM policy scopes and any resources. Any change to the quota policy must be made through a separately reviewed governance plan and approved apply.
 
-## 8. Limitations and future enhancements
+## 9. Limitations and future enhancements
 
 The initial POC is intentionally limited to one Compute shape.
 
@@ -103,7 +103,7 @@ Future enhancements may include:
 - Centralized quota reporting and compliance checks.
 - Quota exception and approval workflows.
 
-## 9. Expected outcome
+## 10. Expected outcome
 
 The initial POC demonstrated independently managed Compute consumption guardrails in the legacy APP-DEV-CMP and APP-TEST-CMP compartments. A future environment-based quota baseline must be designed separately for the target hierarchy.
 
