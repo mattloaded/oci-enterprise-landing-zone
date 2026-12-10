@@ -1,0 +1,233 @@
+name: OCI Compartments - Validate and Plan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-compartments-plan
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Compartment Factory
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Check OpenTofu formatting
+        working-directory: stacks/15-compartments
+        run: tofu fmt -check
+
+      - name: Initialize without remote backend
+        working-directory: stacks/15-compartments
+        run: tofu init -backend=false -input=false
+
+      - name: Validate OpenTofu configuration
+        working-directory: stacks/15-compartments
+        run: tofu validate
+
+  plan:
+    name: Generate and Guard Compartment Rename Plan
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: ap-mumbai-1
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Generate Linux provider checksum
+        working-directory: stacks/15-compartments
+        run: tofu providers lock -platform=linux_amd64
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Initialize existing remote state
+        working-directory: stacks/15-compartments
+        run: tofu init -input=false
+
+      - name: Validate initialized configuration
+        working-directory: stacks/15-compartments
+        run: tofu validate
+
+      - name: Generate saved compartment plan
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          tofu plan \
+            -input=false \
+            -no-color \
+            -lock-timeout=5m \
+            -out=compartments.tfplan
+
+          tofu show -no-color compartments.tfplan | tee compartments-plan.txt
+          tofu show -json compartments.tfplan > compartments-plan.json
+
+      - name: Enforce in-place rename safety conditions
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import json
+          import sys
+
+          with open("compartments-plan.json", encoding="utf-8") as stream:
+              plan = json.load(stream)
+
+          expected = {
+              'oci_identity_compartment.environment["poc"]': {
+                  "previous": "oci_identity_compartment.poc",
+                  "before_name": "ocipoc-poc-cmp",
+                  "after_name": "poc-cmp",
+              },
+              'oci_identity_compartment.environment["dev"]': {
+                  "previous": "oci_identity_compartment.dev",
+                  "before_name": "ocipoc-dev-cmp",
+                  "after_name": "dev-cmp",
+              },
+              'oci_identity_compartment.environment["nonprod"]': {
+                  "previous": "oci_identity_compartment.nonprod",
+                  "before_name": "ocipoc-nonprod-cmp",
+                  "after_name": "nonprod-cmp",
+              },
+              'oci_identity_compartment.environment["prod"]': {
+                  "previous": "oci_identity_compartment.prod",
+                  "before_name": "ocipoc-prod-cmp",
+                  "after_name": "prod-cmp",
+              },
+          }
+
+          changes = [
+              item for item in plan.get("resource_changes", [])
+              if item.get("change", {}).get("actions") != ["no-op"]
+          ]
+
+          if len(changes) != 4:
+              sys.exit(
+                  f"SAFETY CHECK FAILED: expected exactly 4 changed resources; "
+                  f"found {len(changes)}."
+              )
+
+          actual_addresses = {item.get("address") for item in changes}
+          if actual_addresses != set(expected):
+              sys.exit(
+                  "SAFETY CHECK FAILED: changed resource addresses differ from "
+                  f"the four expected compartment instances. Found: {sorted(actual_addresses)}"
+              )
+
+          for item in changes:
+              address = item["address"]
+              spec = expected[address]
+              change = item["change"]
+              before = change.get("before") or {}
+              after = change.get("after") or {}
+
+              if change.get("actions") != ["update"]:
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: {address} actions are "
+                      f"{change.get('actions')}, expected ['update']."
+                  )
+
+              if item.get("previous_address") != spec["previous"]:
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: {address} was not moved from "
+                      f"{spec['previous']}; found {item.get('previous_address')}."
+                  )
+
+              if not before.get("id") or before.get("id") != after.get("id"):
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: existing OCID was not demonstrably "
+                      f"preserved for {address}."
+                  )
+
+              if before.get("name") != spec["before_name"]:
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: unexpected current name for {address}: "
+                      f"{before.get('name')}."
+                  )
+
+              if after.get("name") != spec["after_name"]:
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: unexpected target name for {address}: "
+                      f"{after.get('name')}."
+                  )
+
+              print(
+                  f"PASS: {address}: {before['name']} -> {after['name']} "
+                  f"(same OCID; in-place update)"
+              )
+
+          print(
+              "PASS: exactly four in-place compartment renames; "
+              "zero creates, replacements, or destroys."
+          )
+          PY
+
+      - name: Upload reviewed Compartment plan
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compartments-plan-${{ github.run_id }}
+          path: |
+            stacks/15-compartments/compartments.tfplan
+            stacks/15-compartments/compartments-plan.txt
+            stacks/15-compartments/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 1
