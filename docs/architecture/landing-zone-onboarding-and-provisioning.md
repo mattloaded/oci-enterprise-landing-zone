@@ -36,13 +36,13 @@ The approved organizational model uses environment compartments directly beneath
 ```text
 OCI Tenancy Root
 |
-+-- ocipoc-poc-cmp
++-- poc-cmp
 |
-+-- ocipoc-dev-cmp
++-- dev-cmp
 |
-+-- ocipoc-nonprod-cmp
++-- nonprod-cmp
 |
-+-- ocipoc-prod-cmp
++-- prod-cmp
 |
 +-- Shared platform compartments
     |
@@ -51,6 +51,8 @@ OCI Tenancy Root
 
 The actual shared platform compartments remain independently managed according to their existing ownership and state boundaries.
 
+**Naming transition for this POC:** These unprefixed names are the desired target names in architecture and onboarding configuration. The existing live OCI compartments still use their current `ocipoc-*` names; this documentation/configuration change does not rename or recreate them. Live compartment renaming, migration, and any related state or policy changes are deferred to a separately reviewed activity.
+
 ### 3.2 Legacy POC application compartments
 
 The following compartments were created during an earlier implementation stage:
@@ -58,7 +60,7 @@ The following compartments were created during an earlier implementation stage:
 - ocipoc-app-dev-cmp
 - ocipoc-app-test-cmp
 
-They were originally children of `ocipoc-poc-cmp` and were used for early application IAM, networking and governance experiments.
+They were originally created beneath the existing live POC compartment `ocipoc-poc-cmp` and were used for early application IAM, networking and governance experiments. That live parent retains its current name during this POC; it is distinct from the proposed target name `poc-cmp`.
 
 The organizational model subsequently changed to the root-level POC, DEV, NONPROD and PROD environment hierarchy.
 
