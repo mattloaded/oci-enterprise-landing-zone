@@ -6,7 +6,7 @@ The OCI Governance Pipeline provides a controlled, Git-based way to define, vali
 
 It brings together two related capabilities:
 
-1. **OCI governance configuration** — OpenTofu configuration for shared governance resources, including the defined-tag namespace, tag keys and the planned Compute quota policies.
+1. **OCI governance configuration** — OpenTofu configuration for shared governance resources, including the defined-tag namespace, tag keys and the deployed shape-specific Compute quota policy.
 2. **Policy as Code** — YAML-based rules and automated tests that check whether application IAM policy requests follow the approved POC permission and scope boundaries.
 
 GitHub is the source of truth. GitHub Actions validates changes and generates OpenTofu plans. Deployment is performed separately through a protected, reviewer-approved apply workflow.
@@ -41,10 +41,10 @@ The current stack does **not** configure mandatory tag enforcement or defined-ta
 
 A compartment-specific Compute quota baseline has been approved for the POC:
 
-| Target compartment | Compartment name | Compute shape | Maximum instances |
+| Target compartment | Compartment path | Compute shape | Quota family/name | Quota value |
 |---|---|---|---:|
-| APP-DEV-CMP | `ocipoc-app-dev-cmp` | `VM.Standard.E2.1.Micro` | 4 |
-| APP-TEST-CMP | `ocipoc-app-test-cmp` | `VM.Standard.E2.1.Micro` | 4 |
+| APP-DEV-CMP | `ocipoc-poc-cmp:ocipoc-app-dev-cmp` | `VM.Standard.E2.1.Micro` | `compute-core` / `standard-e2-micro-core-count` | 4 |
+| APP-TEST-CMP | `ocipoc-poc-cmp:ocipoc-app-test-cmp` | `VM.Standard.E2.1.Micro` | `compute-core` / `standard-e2-micro-core-count` | 4 |
 
 **Status:** Deployed successfully through the protected governance apply workflow.
 
