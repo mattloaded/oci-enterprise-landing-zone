@@ -12,6 +12,31 @@ variable "compartments" {
     environment = string
   }))
 
+  # Safe non-secret defaults allow the compartment plan workflow to run
+  # without committing a local terraform.tfvars file.
+  default = {
+    poc = {
+      name        = "poc-cmp"
+      description = "Parent compartment for proof-of-concept workloads."
+      environment = "POC"
+    }
+    dev = {
+      name        = "dev-cmp"
+      description = "Development environment compartment."
+      environment = "Dev"
+    }
+    nonprod = {
+      name        = "nonprod-cmp"
+      description = "Non-production environment compartment."
+      environment = "NonProd"
+    }
+    prod = {
+      name        = "prod-cmp"
+      description = "Production environment compartment."
+      environment = "Prod"
+    }
+  }
+
   validation {
     condition = (
       length(setsubtract(
