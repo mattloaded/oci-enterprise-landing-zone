@@ -66,8 +66,8 @@ resource "oci_limits_quota" "compute_quotas" {
   description = "Shape-specific Compute core quotas for application compartments."
 
   statements = [
-    "Set compute-core quota standard-e2-micro-core-count to 2 in compartment ocipoc-poc-cmp:ocipoc-app-dev-cmp",
-    "Set compute-core quota standard-e2-micro-core-count to 4 in compartment ocipoc-poc-cmp:ocipoc-app-test-cmp"
+    "Set compute-core quota standard-e2-micro-core-count to 2 in compartment poc-cmp:ocipoc-app-dev-cmp",
+    "Set compute-core quota standard-e2-micro-core-count to 4 in compartment poc-cmp:ocipoc-app-test-cmp"
   ]
 
   freeform_tags = local.common_tags

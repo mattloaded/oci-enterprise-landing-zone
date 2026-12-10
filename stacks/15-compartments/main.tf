@@ -1,103 +1,141 @@
 locals {
-  common_tags = {
-    ManagedBy = "OpenTofu"
-    Project   = "OCI-Landing-Zone-POC"
-    Layer     = "Compartment-Foundation"
+  environment_compartments = {
+    for key, compartment in var.compartments :
+    key => compartment
   }
 }
 
-# POC environment compartment
-resource "oci_identity_compartment" "poc" {
-  compartment_id = var.tenancy_ocid
-  name           = "ocipoc-poc-cmp"
-  description    = "Parent compartment for POC application environments."
+# ---------------------------------------------------------
+# State address migration
+# Preserve the existing four top-level compartment OCIDs.
+# ---------------------------------------------------------
 
-  freeform_tags = merge(local.common_tags, {
-    Environment = "POC"
+moved {
+  from = oci_identity_compartment.poc
+  to   = oci_identity_compartment.environment["poc"]
+}
+
+moved {
+  from = oci_identity_compartment.dev
+  to   = oci_identity_compartment.environment["dev"]
+}
+
+moved {
+  from = oci_identity_compartment.nonprod
+  to   = oci_identity_compartment.environment["nonprod"]
+}
+
+moved {
+  from = oci_identity_compartment.prod
+  to   = oci_identity_compartment.environment["prod"]
+}
+
+# ---------------------------------------------------------
+# Environment compartment factory
+# ---------------------------------------------------------
+
+resource "oci_identity_compartment" "environment" {
+  for_each = local.environment_compartments
+
+  compartment_id = var.tenancy_ocid
+  name           = each.value.name
+  description    = each.value.description
+
+  freeform_tags = merge(var.common_tags, {
+    Environment = each.value.environment
   })
 }
 
-# Development environment
-resource "oci_identity_compartment" "dev" {
-  compartment_id = var.tenancy_ocid
-  name           = "ocipoc-dev-cmp"
-  description    = "Development environment compartment."
+# ---------------------------------------------------------
+# Legacy application compartments
+#
+# Retained temporarily because governance and application
+# IAM stacks still depend on these compartments.
+# Do not remove until their dependencies are migrated.
+# ---------------------------------------------------------
 
-  freeform_tags = merge(local.common_tags, {
-    Environment = "Dev"
-  })
-}
-
-# Non-production environment
-resource "oci_identity_compartment" "nonprod" {
-  compartment_id = var.tenancy_ocid
-  name           = "ocipoc-nonprod-cmp"
-  description    = "Non-production environment compartment."
-
-  freeform_tags = merge(local.common_tags, {
-    Environment = "NonProd"
-  })
-}
-
-# Production environment
-resource "oci_identity_compartment" "prod" {
-  compartment_id = var.tenancy_ocid
-  name           = "ocipoc-prod-cmp"
-  description    = "Production environment compartment."
-
-  freeform_tags = merge(local.common_tags, {
-    Environment = "Prod"
-  })
-}
-
-# Application compartments under POC
 resource "oci_identity_compartment" "app_dev" {
-  compartment_id = oci_identity_compartment.poc.id
+  compartment_id = oci_identity_compartment.environment["poc"].id
   name           = "ocipoc-app-dev-cmp"
   description    = "Development application compartment within POC."
 
-  freeform_tags = merge(local.common_tags, {
+  freeform_tags = merge(var.common_tags, {
     Environment = "POC"
     Workload    = "App-Dev"
   })
 }
 
 resource "oci_identity_compartment" "app_test" {
-  compartment_id = oci_identity_compartment.poc.id
+  compartment_id = oci_identity_compartment.environment["poc"].id
   name           = "ocipoc-app-test-cmp"
   description    = "Test application compartment within POC."
 
-  freeform_tags = merge(local.common_tags, {
+  freeform_tags = merge(var.common_tags, {
     Environment = "POC"
     Workload    = "App-Test"
   })
 }
 
-output "environment_compartments" {
-  description = "Environment compartment IDs and names."
+# ---------------------------------------------------------
+# New compartment factory outputs
+# ---------------------------------------------------------
+
+output "compartments" {
+  description = "Environment compartments keyed by stable logical identifier."
 
   value = {
-    POC-CMP = {
-      id   = oci_identity_compartment.poc.id
-      name = oci_identity_compartment.poc.name
+    for key, compartment in oci_identity_compartment.environment :
+    key => {
+      id   = compartment.id
+      name = compartment.name
     }
-    DEV-CMP = {
-      id   = oci_identity_compartment.dev.id
-      name = oci_identity_compartment.dev.name
+  }
+}
+
+output "compartment_ids" {
+  description = "Environment compartment OCIDs keyed by stable logical identifier."
+
+  value = {
+    for key, compartment in oci_identity_compartment.environment :
+    key => compartment.id
+  }
+}
+
+# ---------------------------------------------------------
+# Temporary compatibility output
+# Retain until all existing consumers have migrated.
+# ---------------------------------------------------------
+
+output "environment_compartments" {
+  description = "Legacy-compatible compartment IDs and names during migration."
+
+  value = {
+    "POC-CMP" = {
+      id   = oci_identity_compartment.environment["poc"].id
+      name = oci_identity_compartment.environment["poc"].name
     }
-    NONPROD-CMP = {
-      id   = oci_identity_compartment.nonprod.id
-      name = oci_identity_compartment.nonprod.name
+
+    "DEV-CMP" = {
+      id   = oci_identity_compartment.environment["dev"].id
+      name = oci_identity_compartment.environment["dev"].name
     }
-    PROD-CMP = {
-      id   = oci_identity_compartment.prod.id
-      name = oci_identity_compartment.prod.name
+
+    "NONPROD-CMP" = {
+      id   = oci_identity_compartment.environment["nonprod"].id
+      name = oci_identity_compartment.environment["nonprod"].name
     }
-    APP-DEV-CMP = {
+
+    "PROD-CMP" = {
+      id   = oci_identity_compartment.environment["prod"].id
+      name = oci_identity_compartment.environment["prod"].name
+    }
+
+    "APP-DEV-CMP" = {
       id   = oci_identity_compartment.app_dev.id
       name = oci_identity_compartment.app_dev.name
     }
-    APP-TEST-CMP = {
+
+    "APP-TEST-CMP" = {
       id   = oci_identity_compartment.app_test.id
       name = oci_identity_compartment.app_test.name
     }
