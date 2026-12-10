@@ -25,7 +25,7 @@ spec:
               Environment: POC
               Workload: App-Dev
 
-          - name: ocipoc-app-test-cmp
+          - name: ocipoc-app-dev-cmp
             description: Test application compartment
             tags:
               Environment: POC
@@ -83,10 +83,9 @@ spec:
         quota_name: standard-e2-micro-core-count
         value: 2
 
-      - compartment: ocipoc-app-dev-cmp
+      - compartment: ocipoc-app-test-cmp
         quota_name: standard-e2-micro-core-count
         value: 4
-
 
     cloud_guard:
       enabled: false
