@@ -51,7 +51,7 @@ OCI Tenancy Root
 
 The actual shared platform compartments remain independently managed according to their existing ownership and state boundaries.
 
-**Naming transition for this POC:** These unprefixed names are the desired target names in architecture and onboarding configuration. The existing live OCI compartments still use their current `ocipoc-*` names; this documentation/configuration change does not rename or recreate them. Live compartment renaming, migration, and any related state or policy changes are deferred to a separately reviewed activity.
+**Approved naming migration for this POC:** The four existing root-level OCI compartments are approved for in-place renaming to `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp`, preserving their existing OCIDs. The migration uses the existing `15-compartments` state key and explicit moved blocks for Terraform address changes. No compartment replacement or destruction is authorized.
 
 ### 3.2 Legacy POC application compartments
 
@@ -60,7 +60,7 @@ The following compartments were created during an earlier implementation stage:
 - ocipoc-app-dev-cmp
 - ocipoc-app-test-cmp
 
-They were originally created beneath the existing live POC compartment `ocipoc-poc-cmp` and were used for early application IAM, networking and governance experiments. That live parent retains its current name during this POC; it is distinct from the proposed target name `poc-cmp`.
+They were originally created beneath the POC compartment and were used for early application IAM, networking and governance experiments. During the approved rename, the parent becomes `poc-cmp`; the two nested legacy compartments retain their existing names and OCIDs.
 
 The organizational model subsequently changed to the root-level POC, DEV, NONPROD and PROD environment hierarchy.
 
@@ -162,7 +162,7 @@ The workflow verifies existing OCI dependencies where appropriate:
 
 ### Step 4 — Compartment provisioning
 
-The compartment factory provisions only the approved environment hierarchy.
+The compartment factory adopts the four existing root-level compartments through explicit state address moves and renames them in place to the approved names. It must preserve all four existing OCIDs and must not replace or destroy the compartments. The two legacy nested application compartments remain managed separately and unchanged.
 
 It must support:
 
@@ -172,7 +172,7 @@ It must support:
 - Idempotent behavior.
 - Parent-child relationship verification.
 
-The initial target hierarchy is POC, DEV, NONPROD and PROD directly beneath the tenancy root.
+The target hierarchy is POC, DEV, NONPROD and PROD directly beneath the tenancy root.
 
 ### Step 5 — Hub provisioning or insertion
 
