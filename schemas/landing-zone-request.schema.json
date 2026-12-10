@@ -236,7 +236,7 @@
                   },
                   "compartment_name": {
                     "type": "string",
-                    "pattern": "^ocipoc-(poc|dev|nonprod|prod)-cmp$"
+                    "pattern": "^(poc|dev|nonprod|prod)-cmp$"
                   }
                 }
               }
