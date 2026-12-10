@@ -77,7 +77,7 @@ The governance stack has separate state and deployment ownership. It must not re
 
 Deployment evidence:
 - Defined-tag namespace and six tag definitions deployed in run `48491217435`.
-- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). It uses quota family `compute-core`, quota name `standard-e2-micro-core-count`, and value 4 for each target application compartment. The nested compartment paths begin with `ocipoc-poc-cmp`.
+- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). Its live OCI statements use quota family `compute-core`, quota name `standard-e2-micro-core-count`, with value 2 for APP-DEV-CMP and 4 for APP-TEST-CMP. The nested compartment paths begin with `ocipoc-poc-cmp`.
 
 Quota limitation:
 This is a shape-specific core-count quota for `VM.Standard.E2.1.Micro`, not a universal OCPU ceiling or a limit on other shapes.
