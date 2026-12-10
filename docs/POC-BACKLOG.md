@@ -77,7 +77,7 @@ The governance stack has separate state and deployment ownership. It must not re
 
 Deployment evidence:
 - Defined-tag namespace and six tag definitions deployed in run `48491217435`.
-- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). Its live OCI statements use quota family `compute-core`, quota name `standard-e2-micro-core-count`, with value 2 for legacy APP-DEV-CMP and 4 for legacy APP-TEST-CMP. The nested compartment paths begin with `ocipoc-poc-cmp`. This remains a historical POC baseline pending a separately approved target-environment quota design.
+- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). Its original live OCI statements used parent path `ocipoc-poc-cmp`, with values 2 for legacy APP-DEV-CMP and 4 for legacy APP-TEST-CMP. The repository configuration now uses `poc-cmp` as the parent path. Governance plan/validation run `48562094186` succeeded; the quota update is not yet applied and will follow the in-place parent rename.
 
 Quota limitation:
 This is a shape-specific core-count quota for `VM.Standard.E2.1.Micro`, not a universal OCPU ceiling or a limit on other shapes.
@@ -187,7 +187,7 @@ policies/
 7. Integrate Checkov and OPA/Conftest.
 8. Add independent approvals, audit reporting and scheduled governance scans.
 9. Build parameterized application onboarding for Hub-and-Spoke network deployments.
-10. Revisit resource migration into the new compartment hierarchy after the POC demo.
+10. Rename the four existing root-level environment compartments in place under the approved migration plan, preserving their OCIDs; keep the two legacy nested application compartments unchanged and separately assess any future migration.
 
 ## 8. Design Principles
 
@@ -243,7 +243,7 @@ than requiring operators to manually run individual stacks.
 - [ ] Document controlled change, expansion and decommission workflows; destructive teardown requires separate approval.
 
 Target compartment model:
-`poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` are the desired target names for direct children of the tenancy root. The existing live OCI compartments retain their current `ocipoc-*` names during this POC; this is a naming change in target architecture/configuration only. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments beneath the existing live `ocipoc-poc-cmp` and are excluded from new onboarding. Any live rename, retirement or migration requires dependency inventory and separate approval.
+`poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` are the approved names for the four direct children of the tenancy root. The four existing OCI compartments will be renamed in place, preserving their existing OCIDs; replacement and destruction are out of scope. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments with unchanged names and OCIDs beneath the renamed `poc-cmp` parent, and are excluded from new onboarding. Their retirement or migration requires dependency inventory and separate approval.
 
 Target sequence:
 Request → input validation → compartment hierarchy → hub provisioning or
