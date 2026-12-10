@@ -53,6 +53,13 @@ resource "oci_identity_tag" "governance" {
 # Compute quota governance
 # ---------------------------------------------------------
 
+# Discover the OCI quota names supported by the E2.1.Micro shape.
+data "oci_core_shapes" "e2_micro" {
+  compartment_id = var.tenancy_ocid
+  shape           = "VM.Standard.E2.1.Micro"
+}
+
+
 resource "oci_limits_quota" "compute_quotas" {
   compartment_id = var.tenancy_ocid
 
