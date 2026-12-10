@@ -1,0 +1,41 @@
+# OCI IAM statements that are prohibited in application policy requests.
+
+version: 1
+
+restricted_statements:
+  - name: tenancy-wide-access
+    description: Application policies must not grant permissions at tenancy scope.
+    patterns:
+      - "in tenancy"
+
+  - name: manage-all-resources
+    description: Application roles must not receive unrestricted resource management.
+    patterns:
+      - "manage all-resources"
+
+  - name: identity-administration
+    description: Application teams must not manage IAM identities or groups.
+    patterns:
+      - "manage users"
+      - "manage groups"
+      - "manage group-memberships"
+      - "manage identity-providers"
+
+  - name: policy-administration
+    description: Application teams must not create or modify IAM policies.
+    patterns:
+      - "manage policies"
+
+  - name: security-administration
+    description: Application teams must not administer tenancy security controls.
+    patterns:
+      - "manage cloud-guard-family"
+      - "manage security-zones"
+
+  - name: cross-application-access
+    description: Application policies must not grant access to another application's compartment.
+    rule: deny_cross_application_compartment_scope
+
+  - name: platform-compartment-administration
+    description: Application teams must not administer platform compartments.
+    rule: deny_platform_compartment_management
