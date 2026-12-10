@@ -1,6 +1,6 @@
 
 locals {
-  governance_tag_namespace = "ocipoc-governance"
+  governance_tag_namespace = "poc-governance"
 
   governance_tags = {
     Environment = {
