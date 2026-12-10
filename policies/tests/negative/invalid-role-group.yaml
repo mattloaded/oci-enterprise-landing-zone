@@ -1,0 +1,15 @@
+test_name: reject-invalid-role-group
+expected_result: fail
+
+expected_failure:
+  rule: deny_invalid_role_group
+  reason: Developer policy cannot use the APP-DEV Operator group.
+
+policy:
+  category: application
+  application: app_dev
+  role: developer
+  compartment: APP-DEV-CMP
+
+  statements:
+    - "Allow group ocipoc-app-dev-operator-group to manage instance-family in compartment ocipoc-app-dev-cmp"
