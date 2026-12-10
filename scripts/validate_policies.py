@@ -45,21 +45,49 @@ def validate_fixture(test_path, allowed, restricted, scopes):
     role = policy["role"]
     category = policy["category"]
 
-    if category == "application":
-        scope = APP_SCOPES.get(application)
 
-        if not scope:
-            errors.append(("invalid_application", "Unknown application." ))
+    scope_rules = scopes.get("policy_scope_rules", [])
+
+    scope_rule = next(
+        (
+            rule for rule in scope_rules
+            if rule.get("policy_category") == category
+            and (
+                category != "application"
+                or rule.get("application") == application
+            )
+        ),
+        None,
+    )
+
+    if not scope_rule:
+        errors.append((
+            "unsupported_scope",
+            f"No scope rule found for category={category}, application={application}.",
+        ))
+        return errors
+
+    if category == "application":
+        app_scope = APP_SCOPES.get(application)
+
+        if not app_scope:
+            errors.append(("invalid_application", "Unknown application."))
             return errors
 
-        if policy["compartment"] != scope["metadata_compartment"]:
+        expected_compartment = app_scope["statement_compartment"]
+        expected_group_prefix = app_scope["group_prefix"]
+
+        if policy["compartment"] != scope_rule.get("allowed_compartment"):
             errors.append((
                 "deny_cross_application_compartment_scope",
-                "Policy metadata targets the wrong application compartment.",
+                "Policy metadata does not match the allowed application compartment.",
             ))
 
-        expected_compartment = scope["statement_compartment"]
-        expected_group_prefix = scope["group_prefix"]
+        if scope_rule.get("allowed_scope") != "application_compartment":
+            errors.append((
+                "invalid_scope_configuration",
+                "Application policy must use application_compartment scope.",
+            ))
 
     elif category == "application_network":
         expected_compartment = NETWORK_COMPARTMENT
@@ -67,21 +95,33 @@ def validate_fixture(test_path, allowed, restricted, scopes):
             application, {}
         ).get("group_prefix", "")
 
-        if role != "developer":
+        allowed_roles = scope_rule.get("allowed_roles", [])
+
+        if role not in allowed_roles:
             errors.append((
                 "deny_network_role",
-                "Only the developer role may receive shared network access.",
+                f"Role {role} is not allowed shared network access.",
             ))
 
-        if policy["compartment"] != "NETWORK-CMP":
+        if policy["compartment"] != scope_rule.get("allowed_compartment"):
             errors.append((
                 "deny_network_scope",
-                "Shared network policy must target NETWORK-CMP.",
+                "Shared network policy must target the configured network compartment.",
+            ))
+
+        if scope_rule.get("allowed_scope") != "network_compartment":
+            errors.append((
+                "invalid_scope_configuration",
+                "Shared network policy must use network_compartment scope.",
             ))
 
     else:
-        errors.append(("unsupported_category", f"Unsupported category: {category}"))
+        errors.append((
+            "unsupported_category",
+            f"Unsupported policy category: {category}.",
+        ))
         return errors
+
 
     allowed_entries = allowed.get("allowed_permissions", [])
     restricted_entries = restricted.get("restricted_statements", [])
