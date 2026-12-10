@@ -210,7 +210,7 @@ Deployment evidence (2026-12-10):
 
 - Defined-tag namespace and six tag definitions deployed successfully through run `48491217435` (7 added, 0 changed, 0 destroyed).
 - Shape-specific Compute quota deployed successfully through run `48512915717` (1 added, 0 changed, 0 destroyed).
-- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 2 in legacy APP-DEV-CMP and 4 in legacy APP-TEST-CMP (verified from live OCI quota policy statements on 2026-12-10). These statements use nested compartment paths under `ocipoc-poc-cmp` and are historical POC controls, not the target environment quota design.
+- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 2 in legacy APP-DEV-CMP and 4 in legacy APP-TEST-CMP (verified from live OCI quota policy statements on 2026-12-10). The deployed policy initially used nested paths under `ocipoc-poc-cmp`. Governance configuration now uses `poc-cmp` as the parent path; plan workflow run `48562094186` succeeded, but the quota update remains unapplied until after the parent compartment rename.
 - Quota OCID: `ocid1.quota.oc1..aaaaaaaascqtn2xddsl542uu6mliy5jewba2i5dkj6d5xxvhugp6bfyc7zzq`.
 
 Governance boundaries and limitations:
@@ -353,10 +353,10 @@ Planned capabilities:
 
 Target compartment hierarchy:
 
-- `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` are the desired target names for direct children of the tenancy root.
-- The existing live OCI compartments retain their current `ocipoc-*` names during this POC; no live rename or state/policy change is included in this naming update.
-- `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments beneath the existing live `ocipoc-poc-cmp`; they are not part of the target hierarchy and must not be used for new onboarding.
-- Do not delete or migrate legacy compartments/resources until IAM policies, quota statements, workloads and OpenTofu state references have been inventoried and an approved retirement/migration plan exists.
+- `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` are the approved names for the four direct children of the tenancy root; the existing four OCI compartments will be renamed in place with their OCIDs preserved.
+- The two legacy compartments `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain unchanged beneath the renamed `poc-cmp` parent; they are not part of the target hierarchy and must not be used for new onboarding.
+- The governance quota configuration has been updated to the new parent path and passed plan/validation in run `48562094186`; apply follows the compartment rename so the new path exists.
+- Do not delete or migrate legacy compartments/resources until IAM policies, quota statements, workloads and OpenTofu state references have been inventoried and a separate approved retirement/migration plan exists.
 
 Target workflow:
 Request/configuration → validate inputs → provision/verify compartments →
@@ -437,3 +437,4 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-10 | Deployed shape-specific `VM.Standard.E2.1.Micro` Compute quota policy for APP-DEV-CMP (2) and APP-TEST-CMP (4); Cloud Guard assessment is next |
 | 2026-12-10 | Added Phase 11 roadmap for end-to-end Landing Zone provisioning and onboarding pipelines covering compartment hierarchy, hub provisioning/insertion, spoke onboarding, IAM, governance and controlled orchestration |
 | 2026-12-10 | Documented the corrected root-level POC/DEV/NONPROD/PROD compartment model and classified APP-DEV/APP-TEST compartments as legacy POC resources pending dependency review and approved retirement/migration planning |
+| 2026-12-10 | Approved in-place rename of the four root-level environment compartments with OCIDs preserved; updated governance quota paths and passed governance plan/validation workflow run `48562094186` (quota apply remains pending) |
