@@ -43,16 +43,18 @@ A compartment-specific Compute quota baseline has been approved for the POC:
 
 | Target compartment | Compartment path | Compute shape | Quota family/name | Quota value |
 |---|---|---|---:|
-| Legacy APP-DEV-CMP | `ocipoc-poc-cmp:ocipoc-app-dev-cmp` | `VM.Standard.E2.1.Micro` | `compute-core` / `standard-e2-micro-core-count` | 2 |
-| Legacy APP-TEST-CMP | `ocipoc-poc-cmp:ocipoc-app-test-cmp` | `VM.Standard.E2.1.Micro` | `compute-core` / `standard-e2-micro-core-count` | 4 |
+| Legacy APP-DEV-CMP | `poc-cmp:ocipoc-app-dev-cmp` (target path) | `VM.Standard.E2.1.Micro` | `compute-core` / `standard-e2-micro-core-count` | 2 |
+| Legacy APP-TEST-CMP | `poc-cmp:ocipoc-app-test-cmp` (target path) | `VM.Standard.E2.1.Micro` | `compute-core` / `standard-e2-micro-core-count` | 4 |
 
 **Status:** Deployed successfully through the protected governance apply workflow.
 
 These are legacy POC compartment targets, not the target scope for new onboarding. The `oci_limits_quota` resource is managed by OpenTofu in `stacks/20-governance`. It uses the OCI quota family `compute-core` and the supported shape quota name `standard-e2-micro-core-count`. The E2.1.Micro shape reports one OCPU, and each target compartment has a quota value of 4 for this shape-specific core quota.
 
-The quota statements use nested compartment paths for the legacy POC compartments:
-- `ocipoc-poc-cmp:ocipoc-app-dev-cmp`
-- `ocipoc-poc-cmp:ocipoc-app-test-cmp`
+The deployed quota policy was originally created with the old parent path. The governance configuration has been updated to use the target paths for the approved parent rename:
+- `poc-cmp:ocipoc-app-dev-cmp`
+- `poc-cmp:ocipoc-app-test-cmp`
+
+Governance plan workflow run `48562094186` completed successfully, including validation and plan generation. The run did not apply the quota change. Apply the reviewed quota update after the parent compartment has been renamed, then verify the live policy statements.
 
 **Important:** This is a shape-specific core-count quota, not a universal Compute OCPU limit. It constrains the selected E2.1.Micro quota dimension; it does not constrain other Compute shapes.
 
@@ -307,11 +309,11 @@ The tag apply confirms the defined-tag namespace and six tag definitions were de
 - The validator checks the configured pattern restrictions and the implemented application/network scope logic. Not every declarative `rule` entry in the YAML rule files is independently interpreted by the current Python implementation.
 - The current test fixtures demonstrate three specific cases. They do not prove that every possible unsafe OCI policy statement will be detected.
 - The shared application developer network permission currently uses `use virtual-network-family` in `NETWORK-CMP`. This is a documented POC simplification, not strict network isolation; production permissions should be narrowed.
-- The deployed Compute quota uses quota family `compute-core` and quota name `standard-e2-micro-core-count`, with value 2 in legacy APP-DEV-CMP and 4 in legacy APP-TEST-CMP. It is specific to `VM.Standard.E2.1.Micro`; it is not a universal OCPU ceiling and does not constrain other shapes. The current target hierarchy is root-level POC/DEV/NONPROD/PROD; this historical quota policy must not be represented as the quota baseline for those environments.
+- The deployed Compute quota uses quota family `compute-core` and quota name `standard-e2-micro-core-count`, with value 2 in legacy APP-DEV-CMP and 4 in legacy APP-TEST-CMP. It is specific to `VM.Standard.E2.1.Micro`; it is not a universal OCPU ceiling and does not constrain other shapes. The governance configuration now targets `poc-cmp:ocipoc-app-dev-cmp` and `poc-cmp:ocipoc-app-test-cmp`; the plan completed successfully in run `48562094186`, but the quota update remains unapplied pending the parent rename. This historical POC quota is not the quota baseline for the root-level DEV/NONPROD/PROD environments.
 - Cloud Guard is disabled in the existing Core Landing Zone configuration. Assess impact and prerequisites before proposing enablement.
 - Security Zones are not being deployed in this POC because restrictions may affect existing resources.
 - SSO and MFA remain integration points with the existing corporate identity platform and are outside this POC implementation.
-- The desired target compartment names are `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp`, directly beneath the tenancy root. The live OCI compartments retain their existing `ocipoc-*` names during this POC; no live rename is included. Legacy `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain under the existing live `ocipoc-poc-cmp` and are excluded from new onboarding. Existing resources are not being migrated between compartments during the demo; resource migration, renaming or retirement requires dependency inventory and separate approval.
+- The approved target compartment names are `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp`, directly beneath the tenancy root. The four existing root-level compartments are approved for in-place renaming with their OCIDs preserved; no replacement or destruction is authorized. Legacy `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain unchanged beneath the renamed `poc-cmp` parent and are excluded from new onboarding. Their retirement or migration requires a separate dependency inventory, plan and explicit approval.
 
 ## 9. Next steps
 
