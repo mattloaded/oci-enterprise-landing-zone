@@ -42,8 +42,8 @@ All listed remote states use the `ocipoc-terraform-state` bucket. The `00-bootst
 - **Outputs:** Structured `compartments` and `compartment_ids` maps keyed by stable logical key; a temporary compatibility output may remain during consumer migration.
 - **State:** `landing-zone/15-compartments/terraform.tfstate` (preserved).
 - **Dependency:** Tenancy root.
-- **Migration:** Four existing root-level resources are mapped to the new `environment` resource instances with explicit moved blocks, then renamed in place to `poc-cmp`, `dev-cmp`, `nonprod-cmp`, and `prod-cmp`. Existing OCIDs must be preserved; zero replacements and zero destroys are permitted.
-- **Legacy boundary:** The two nested application compartments remain unchanged and managed in this stack; they are not part of the four-entry factory contract.
+- **Migration:** Completed successfully on 2026-12-10. The four existing root-level compartments were mapped to stable `environment` resource instances and renamed in place to `poc-cmp`, `dev-cmp`, `nonprod-cmp`, and `prod-cmp`. Apply workflow run `48566370808` completed with 0 added, 4 changed, and 0 destroyed. All four original OCIDs were preserved.
+- **Legacy boundary:** The two nested application compartments remain unchanged and managed in this stack; they are not part of the four-entry factory contract. Their future retirement requires a separate dependency review and approved plan.
 
 ### 3.3 `10-core` — Oracle Core Landing Zone and networks
 
@@ -53,6 +53,7 @@ All listed remote states use the `ocipoc-terraform-state` bucket. The `00-bootst
 - **State:** `landing-zone/10-core/terraform.tfstate`.
 - **Dependencies:** OCI API credentials, NVA public key, Oracle Core Landing Zone module source, valid application CIDRs.
 - **Limitations:** Core LZ is configured to deploy new enclosing compartments; hub path is creation-oriented with no explicit reuse-existing-hub input; application VNets use Core LZ `NETWORK-CMP`; temporary VM defaults on. Onboarding YAML's `hub.mode: reuse` is not wired to this stack.
+- **Compartment boundary:** The Oracle Core Landing Zone hierarchy is separate from the four root-level environment compartments managed by `15-compartments`. Existing Core LZ compartments such as `NETWORK-CMP`, `SECURITY-CMP`, and `APP-CMP` remain under their existing ownership. The `ocipoc` service label is unchanged and is not part of the environment-compartment rename.
 - **Readiness:** Do not run as-is for current reuse-hub request without reviewing plan for duplicate or replacement resources. Design a clear reuse path and default temporary VM off.
 
 ### 3.4 `20-governance` — tags and quotas
@@ -62,7 +63,7 @@ All listed remote states use the `ocipoc-terraform-state` bucket. The `00-bootst
 - **Outputs:** `governance_tag_namespace_id`, `governance_tag_namespace_name`, `governance_tag_ids`, `compute_quota_policy_id`, `compute_quota_policy_name`, `e2_micro_quota_names`, `e2_micro_default_ocpus`.
 - **State:** `landing-zone/20-governance/terraform.tfstate`.
 - **Dependencies:** Tenancy root and OCI Compute shape metadata.
-- **Quota scope:** The legacy nested APP-DEV and APP-TEST compartments retain values 2 and 4 respectively. Governance configuration now targets `poc-cmp:ocipoc-app-dev-cmp` and `poc-cmp:ocipoc-app-test-cmp`; plan/validation run `48562094186` succeeded, but apply is pending the parent rename.
+- **Quota scope:** The legacy nested APP-DEV and APP-TEST compartments retain shape-specific quota values of 2 and 4 respectively. Governance statements target `poc-cmp:ocipoc-app-dev-cmp` and `poc-cmp:ocipoc-app-test-cmp`. The compartment rename completed in run `48566370808`. Subsequent governance plan run `48566842995` reported no changes: deployed infrastructure matches configuration.
 - **Readiness:** Existing tag namespace remains the POC baseline. These legacy shape-specific quota statements are not a general quota profile for root-level DEV/NONPROD/PROD.
 
 ### 3.5 `30-network-hub`, `40-platform`, `50-applications`

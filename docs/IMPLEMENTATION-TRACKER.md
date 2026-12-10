@@ -146,6 +146,27 @@ Deployment evidence (2026-12-09):
 - The stack uses a separate remote state key: `landing-zone/15-compartments/terraform.tfstate`; the Core LZ state was not modified.
 - Existing resources have not been moved. Resource ownership changes and associated IAM policy updates remain separate work.
 
+Compartment factory migration evidence (2026-12-10):
+
+- Refactored `stacks/15-compartments` to use stable logical keys: `poc`, `dev`, `nonprod`, and `prod`.
+- Updated the four existing root-level compartment names in place; no compartment was recreated or destroyed.
+- Compartment apply workflow run `48566370808` completed successfully: 0 added, 4 changed, 0 destroyed.
+- All four original compartment OCIDs were preserved.
+- Existing remote state key `landing-zone/15-compartments/terraform.tfstate` was retained.
+- The two legacy nested application compartments remain unchanged and managed by the compartment stack.
+- IAM and application policy references were reviewed. Existing references to the legacy application compartments and separate Core Landing Zone compartments remain valid.
+
+Verified root-level environment compartment mapping:
+
+| Logical key | Compartment name | Preserved OCID |
+|---|---|---|
+| `poc` | `poc-cmp` | `ocid1.compartment.oc1..aaaaaaaa2o5khjugnu4zs4vvamnzmnvtkpppxghiwgmjfvx6shlav2samfbq` |
+| `dev` | `dev-cmp` | `ocid1.compartment.oc1..aaaaaaaa6wrdwrf7omws6wpjrjvqibb4izxhacrtkluvolgavmrcxay7wgbq` |
+| `nonprod` | `nonprod-cmp` | `ocid1.compartment.oc1..aaaaaaaa5j7eivwwyc3fo3izb6cujjfrvo5suoyrae6gxxadgtw3jhisdcia` |
+| `prod` | `prod-cmp` | `ocid1.compartment.oc1..aaaaaaaasp7r2dcouxyh4mztcwdacgnnnossvej4yinrnkax5gq6dsezre5a` |
+
+The OCIDs are unchanged from before the rename. The names and logical keys are aligned with the onboarding contract.
+
 Exit criteria:
 Core tenancy foundations are deployed and verified, with
 compartment ownership and access boundaries defined.
@@ -210,7 +231,9 @@ Deployment evidence (2026-12-10):
 
 - Defined-tag namespace and six tag definitions deployed successfully through run `48491217435` (7 added, 0 changed, 0 destroyed).
 - Shape-specific Compute quota deployed successfully through run `48512915717` (1 added, 0 changed, 0 destroyed).
-- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 2 in legacy APP-DEV-CMP and 4 in legacy APP-TEST-CMP (verified from live OCI quota policy statements on 2026-12-10). The deployed policy initially used nested paths under `ocipoc-poc-cmp`. Governance configuration now uses `poc-cmp` as the parent path; plan workflow run `48562094186` succeeded, but the quota update remains unapplied until after the parent compartment rename.
+- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 2 in legacy APP-DEV-CMP and 4 in legacy APP-TEST-CMP (verified from live OCI quota policy statements on 2026-12-10).
+- The quota statements use the renamed parent path `poc-cmp`, while retaining the legacy child compartment names.
+- Governance plan workflow run `48566842995` completed successfully with no changes. The deployed infrastructure matches the current governance configuration; no governance apply was necessary.
 - Quota OCID: `ocid1.quota.oc1..aaaaaaaascqtn2xddsl542uu6mliy5jewba2i5dkj6d5xxvhugp6bfyc7zzq`.
 
 Governance boundaries and limitations:
@@ -353,9 +376,10 @@ Planned capabilities:
 
 Target compartment hierarchy:
 
-- `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` are the approved names for the four direct children of the tenancy root; the existing four OCI compartments will be renamed in place with their OCIDs preserved.
-- The two legacy compartments `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain unchanged beneath the renamed `poc-cmp` parent; they are not part of the target hierarchy and must not be used for new onboarding.
-- The governance quota configuration has been updated to the new parent path and passed plan/validation in run `48562094186`; apply follows the compartment rename so the new path exists.
+- `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` are the approved names for the four direct children of the tenancy root. The existing four OCI compartments were successfully renamed in place in workflow run `48566370808`, preserving all four OCIDs.
+- The two legacy compartments `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain unchanged beneath `poc-cmp`. They are not part of the target four-compartment factory contract and must not be used for new onboarding.
+- Governance quota statements now target the renamed parent path. Governance plan run `48566842995` confirmed no changes were required.
+- The separate Oracle Core Landing Zone hierarchy, including its existing shared compartments and networking foundation, remains under its existing ownership. The `ocipoc` Core LZ service label is unchanged.
 - Do not delete or migrate legacy compartments/resources until IAM policies, quota statements, workloads and OpenTofu state references have been inventoried and a separate approved retirement/migration plan exists.
 
 Target workflow:
@@ -437,4 +461,5 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-10 | Deployed shape-specific `VM.Standard.E2.1.Micro` Compute quota policy for APP-DEV-CMP (2) and APP-TEST-CMP (4); Cloud Guard assessment is next |
 | 2026-12-10 | Added Phase 11 roadmap for end-to-end Landing Zone provisioning and onboarding pipelines covering compartment hierarchy, hub provisioning/insertion, spoke onboarding, IAM, governance and controlled orchestration |
 | 2026-12-10 | Documented the corrected root-level POC/DEV/NONPROD/PROD compartment model and classified APP-DEV/APP-TEST compartments as legacy POC resources pending dependency review and approved retirement/migration planning |
-| 2026-12-10 | Approved in-place rename of the four root-level environment compartments with OCIDs preserved; updated governance quota paths and passed governance plan/validation workflow run `48562094186` (quota apply remains pending) |
+| 2026-12-10 | Approved in-place rename of the four root-level environment compartments with OCIDs preserved; updated governance quota paths and passed preparation plan/validation workflow run `48562094186` (subsequently superseded by completed rename and clean governance verification) |
+| 2026-12-10 | Completed in-place rename of four root-level environment compartments through workflow run `48566370808` (0 added, 4 changed, 0 destroyed); preserved all OCIDs and verified governance alignment with clean plan run `48566842995` |
