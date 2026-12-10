@@ -2,14 +2,14 @@
 
 ## 1. Purpose
 
-The OCI Governance Pipeline provides a controlled, Git-based way to define, validate and plan governance configuration for the OCI Enterprise Landing Zone.
+The OCI Governance Pipeline provides a controlled, Git-based way to define, validate, plan and deploy governance configuration for the OCI Enterprise Landing Zone.
 
-It brings two related capabilities together:
+It brings together two related capabilities:
 
-1. **OCI governance configuration** — OpenTofu configuration for shared governance resources, beginning with a standard defined-tag namespace and tag keys.
+1. **OCI governance configuration** — OpenTofu configuration for shared governance resources, including the defined-tag namespace, tag keys and the planned Compute quota policies.
 2. **Policy as Code** — YAML-based rules and automated tests that check whether application IAM policy requests follow the approved POC permission and scope boundaries.
 
-The pipeline uses GitHub as the source of truth and GitHub Actions to run validation and generate an OpenTofu plan. Infrastructure changes are not made by the plan workflow.
+GitHub is the source of truth. GitHub Actions validates changes and generates OpenTofu plans. Deployment is performed separately through a protected, reviewer-approved apply workflow.
 
 ## 2. What the governance capability does
 
@@ -17,7 +17,7 @@ The pipeline uses GitHub as the source of truth and GitHub Actions to run valida
 
 The OpenTofu stack at `stacks/20-governance` defines:
 
-- Defined tag namespace: `ocipoc-governance`
+- Defined tag namespace: `poc-governance`
 - `Environment` — environment associated with a resource.
 - `Application` — application or workload associated with a resource.
 - `Owner` — responsible team or individual.
@@ -29,9 +29,32 @@ The namespace is configured at the tenancy root. The tag definitions are managed
 
 `landing-zone/20-governance/terraform.tfstate`
 
-This is an initial tagging foundation. The current stack does **not** yet configure mandatory tag enforcement or defined-tag defaults on compartments. Existing freeform tags are not replaced.
+**Deployment status:** Successfully deployed. The namespace and all six tag definitions were created by the governance apply workflow.
 
-### 2.2 Policy as Code
+- Apply workflow run: `48491217435`
+- Result: 7 resources added, 0 changed, 0 destroyed.
+- Namespace OCID: `ocid1.tagnamespace.oc1..aaaaaaaazffg6bqwvj2y2hlfqjffu5bi5fgy7doxntbkfwnbhewhiuaiaexa`
+
+The current stack does **not** configure mandatory tag enforcement or defined-tag defaults on compartments. Existing freeform tags are not replaced.
+
+### 2.2 Compute quota governance
+
+A compartment-specific Compute quota baseline has been approved for the POC:
+
+| Target compartment | Compartment name | Compute shape | Maximum instances |
+|---|---|---|---:|
+| APP-DEV-CMP | `ocipoc-app-dev-cmp` | `VM.Standard.E2.1.Micro` | 4 |
+| APP-TEST-CMP | `ocipoc-app-test-cmp` | `VM.Standard.E2.1.Micro` | 4 |
+
+**Status:** Design accepted; implementation pending.
+
+The quota policies will be managed through OpenTofu in `stacks/20-governance`, using the existing governance plan and protected apply workflows. The exact OCI quota identifier and statement syntax must be verified against OCI's supported quota definitions before adding the policies.
+
+**Important:** These are shape-specific instance-count limits, not general OCPU limits. They do not limit other Compute shapes or establish a universal OCPU ceiling.
+
+See `docs/adr/0003-governance-quota-baseline.md` for the accepted decision, scope and deployment safeguards.
+
+### 2.3 Policy as Code
 
 The `policies/` directory contains the initial application IAM policy governance rules:
 
@@ -58,9 +81,12 @@ Relevant files:
 .github/
   workflows/
     governance-plan.yml
+    governance-apply-approved.yml
 
 docs/
   GOVERNANCE-PIPELINE-GUIDE.md
+  adr/
+    0003-governance-quota-baseline.md
 
 policies/
   catalog/
@@ -92,7 +118,9 @@ stacks/
 
 The policy catalog folders are reserved for approved policy definitions and templates. They currently contain placeholders; the active initial rules and test fixtures are under `policies/rules/` and `policies/tests/`.
 
-## 4. How the workflow operates
+## 4. How the workflows operate
+
+### 4.1 Validate and plan
 
 Workflow: **OCI Governance - Validate and Plan**
 
@@ -100,7 +128,7 @@ File: `.github/workflows/governance-plan.yml`
 
 The workflow has two jobs.
 
-### Job A — Validate Governance Configuration
+#### Job A — Validate Governance Configuration
 
 This job runs for:
 - Pull requests targeting `main` when governance, policy or workflow paths change.
@@ -120,7 +148,7 @@ It performs the following checks:
 
 A failed policy test or OpenTofu validation step fails this job.
 
-### Job B — Generate Governance Plan
+#### Job B — Generate Governance Plan
 
 This job runs when:
 - Changes are pushed to `main` under the configured governance paths.
@@ -137,21 +165,40 @@ It:
 
 The plan artifact is named `governance-plan-<run_id>` and is retained for one day.
 
-**Important:** A plan is a preview, not a deployment. This workflow does not run `tofu apply` and does not create or change OCI resources.
+A plan is a preview, not a deployment. This workflow does not run `tofu apply` and does not create or change OCI resources.
 
-### Trigger behavior at a glance
+### 4.2 Reviewer-approved apply
 
-| Trigger | Validation job | Plan job |
-|---|---:|---:|
-| Pull request to main with matching paths | Yes | No |
-| Push to main with matching paths | No | Yes |
-| Manual run on main | Yes | Yes |
+Workflow: **OCI Governance - Apply Approved Plan**
 
-For a change that needs both checks before merge, use a pull request to run validation. After the approved change is merged, the push trigger generates the main-branch plan. A manual run on main is useful for a combined validation and plan demonstration.
+File: `.github/workflows/governance-apply-approved.yml`
+
+The apply workflow is started manually with the source plan workflow run ID. It:
+
+1. Verifies that the source plan run completed successfully on `main` and came from the expected governance plan workflow.
+2. Confirms that the plan source commit is still the current `main` commit.
+3. Downloads the exact plan artifact from that run.
+4. Displays the saved plan for review.
+5. Waits for approval through the protected GitHub Environment `governance-apply`.
+6. Revalidates the source run and commit after approval.
+7. Initializes the governance remote state and applies the exact saved plan.
+
+The protected environment has a required reviewer. A successful plan alone does not deploy changes; the separate apply workflow and environment approval are required.
+
+### 4.3 Trigger behavior at a glance
+
+| Trigger | Validation job | Plan job | Apply |
+|---|---:|---:|---:|
+| Pull request to main with matching paths | Yes | No | No |
+| Push to main with matching paths | No | Yes | No |
+| Manual plan workflow run on main | Yes | Yes | No |
+| Manual approved-apply workflow run | Source plan is validated | Existing plan artifact is used | After reviewer approval |
+
+For a change that needs validation before merge, use a pull request. After the approved change is merged, the push trigger generates the main-branch plan. The separate apply workflow is used only after reviewing the plan and obtaining environment approval.
 
 ## 5. How to use it for a demo
 
-### Demonstration A — Run the governance pipeline
+### Demonstration A — Run governance validation and plan
 
 1. Open the repository on GitHub.
 2. Select **Actions**.
@@ -168,7 +215,7 @@ Expected successful checks include:
 - OCI authentication and remote-state initialization.
 - Governance plan generation and artifact upload.
 
-A successful workflow means validation and planning completed. It does not mean the tag namespace or tags were deployed.
+A successful workflow means validation and planning completed. It does not mean that any new resources were deployed.
 
 ### Demonstration B — Explain the policy tests
 
@@ -178,52 +225,69 @@ Open the three YAML fixtures under `policies/tests/`.
 - `negative/cross-application-access.yaml` is expected to fail because an APP-DEV policy attempts to target the APP-TEST compartment.
 - `negative/invalid-role-group.yaml` is expected to fail because the Developer role uses the Operator group.
 
-The validator treats a negative fixture as a successful test when the policy is rejected for its declared expected rule. This is how the pipeline demonstrates both acceptance and rejection behavior.
+The validator treats a negative fixture as a successful test when the policy is rejected for its declared expected rule. This demonstrates both acceptance and rejection behavior.
 
 ### Demonstration C — Review the OpenTofu plan
 
 In the **Generate Governance Plan** job:
+
 1. Open the **Generate Governance plan** step.
 2. Review the proposed resource actions and summary.
-3. Confirm the plan is the expected scope before any future apply process.
+3. Confirm the plan has the expected scope before proceeding to apply.
 4. Open the job's Artifacts section and download `governance-plan-<run_id>` if you need the saved plan and readable plan output.
 
 Do not approve or apply a plan solely because the workflow is green. Review the actual resource actions and target tenancy first.
 
-## 6. Latest validation evidence
+### Demonstration D — Explain the deployed tagging baseline
 
-The initial combined manual validation and plan run completed successfully:
+Use the successful apply run as deployment evidence:
 
-- Workflow: **OCI Governance - Validate and Plan**
-- Run ID: `48487733400`
-- Branch: `main`
-- Result: successful
-- Validation job: successful
-- Plan job: successful
-- Policy test step: successful
-- OpenTofu format and validation: successful
-- Governance plan artifact: uploaded
+- Apply workflow: **OCI Governance - Apply Approved Plan**
+- Run ID: `48491217435`
+- Result: 7 added, 0 changed, 0 destroyed.
+- Deployed namespace: `poc-governance`
+- Deployed tag definitions: `Environment`, `Application`, `Owner`, `CostCenter`, `ManagedBy`, and `DataClassification`.
 
 Run link:
-https://github.com/mattloaded/oci-enterprise-landing-zone/actions/runs/48487733400
+https://github.com/mattloaded/oci-enterprise-landing-zone/actions/runs/48491217435
 
-The workflow result confirms the validator and plan steps completed without error. For a live demo, open the policy test step to show the individual fixture result lines and open the plan step to show the actual resource-change summary.
+## 6. Validation and deployment evidence
+
+The initial governance plan run completed successfully after correcting the OCI tag namespace name:
+
+- Workflow: **OCI Governance - Validate and Plan**
+- Run ID: `48489395292`
+- Branch: `main`
+- Result: successful
+- Policy tests: 3 passed
+- OpenTofu validation and plan: successful
+- Plan summary: 7 to add, 0 to change, 0 to destroy
+- Plan artifact: uploaded
+
+The subsequent protected apply completed successfully:
+
+- Workflow: **OCI Governance - Apply Approved Plan**
+- Run ID: `48491217435`
+- Result: successful
+- Apply summary: 7 added, 0 changed, 0 destroyed
+
+The apply run confirms that the defined-tag namespace and six tag definitions were deployed. It does not indicate that quota policies, mandatory tag enforcement, tag defaults or Cloud Guard were deployed.
 
 ## 7. Current implementation status
 
 | Capability | Current status |
 |---|---|
 | Governance OpenTofu stack and dedicated remote state configuration | Implemented |
-| Defined-tag namespace and six tag definitions in code | Implemented in configuration; not yet applied |
+| Defined-tag namespace `poc-governance` and six tag definitions | Deployed and verified |
 | Mandatory tag enforcement and compartment tag defaults | Not implemented |
-| Quota policies | Planned |
-| Cloud Guard assessment | Planned |
+| APP-DEV and APP-TEST E2.1.Micro instance-count quota baseline | Design accepted; implementation pending |
+| Cloud Guard assessment | Pending |
 | Security Zones impact assessment | Deferred / assessment only |
 | YAML permission allowlist and scope rules | Initial POC rules implemented |
 | Positive and negative policy fixtures | Implemented |
 | Python policy validator in GitHub Actions | Implemented and successfully executed |
 | OpenTofu validation and plan workflow | Implemented and successfully executed |
-| Approval-gated governance apply workflow | Not implemented |
+| Protected, reviewer-approved governance apply workflow | Implemented and successfully used |
 | OPA/Conftest and Checkov integration | Planned |
 
 ## 8. Important boundaries and POC limitations
@@ -234,22 +298,24 @@ The workflow result confirms the validator and plan steps completed without erro
 - The validator checks the configured pattern restrictions and the implemented application/network scope logic. Not every declarative `rule` entry in the YAML rule files is independently interpreted by the current Python implementation.
 - The current test fixtures demonstrate three specific cases. They do not prove that every possible unsafe OCI policy statement will be detected.
 - The shared application developer network permission currently uses `use virtual-network-family` in `NETWORK-CMP`. This is a documented POC simplification, not strict network isolation; production permissions should be narrowed.
+- The approved Compute quota baseline applies only to `VM.Standard.E2.1.Micro` instance counts. It does not impose a general OCPU ceiling or constrain other shapes. Exact OCI quota identifiers and statement syntax must be verified before implementation.
 - Cloud Guard is disabled in the existing Core Landing Zone configuration. Assess impact and prerequisites before proposing enablement.
 - Security Zones are not being deployed in this POC because restrictions may affect existing resources.
 - SSO and MFA remain integration points with the existing corporate identity platform and are outside this POC implementation.
+- Existing resources are not being migrated between compartments during the demo; resource migration is deferred until after the POC demo.
 
 ## 9. Next steps
 
-1. Inspect and record the individual policy fixture output and the governance plan resource summary.
+1. Implement the accepted Compute quota baseline after verifying the exact OCI quota identifier and statement syntax.
 2. Extend the validator with stronger schema checks, additional OCI IAM statement cases and broader positive/negative tests.
 3. Populate the platform and application policy catalogs and connect catalog definitions to the validation process.
 4. Add Checkov and/or OPA/Conftest after defining the checks they should enforce.
-5. Implement defined-tag defaults and mandatory-tag strategy after reviewing impact and target compartments.
-6. Design quota guardrails and assess Cloud Guard configuration.
-7. Add a protected, reviewer-approved apply workflow only after the plan and target scope are reviewed.
+5. Assess defined-tag defaults and mandatory-tag strategy, including impact on target compartments.
+6. Assess Cloud Guard configuration and prerequisites before proposing any enablement.
+7. Evaluate OCI Security Zones separately after an impact review.
 
 ## 10. Demo talk track
 
 A concise way to explain the capability:
 
-> The Governance Pipeline brings governance controls into the same Git-based operating model as the rest of the Landing Zone. We define standard tagging and policy rules as code, validate policy requests using positive and negative tests, and use OpenTofu to generate a reviewed plan for OCI governance resources. The pipeline separates validation and planning from deployment, so a successful run does not automatically change the tenancy. The current POC demonstrates the tagging foundation and initial application IAM policy checks; quota controls, Cloud Guard assessment, stronger policy analysis and approval-gated deployment are the next stages.
+> The Governance Pipeline brings governance controls into the same Git-based operating model as the rest of the Landing Zone. We have deployed a standard defined-tag namespace and six governance tag keys. We validate application IAM policy rules using positive and negative tests, and use OpenTofu to generate reviewed plans for governance resources. Deployment is separate and protected by reviewer approval. The next implementation step is the approved compartment-specific Compute quota baseline, followed by further governance and security assessments. A successful plan does not automatically change the tenancy.
