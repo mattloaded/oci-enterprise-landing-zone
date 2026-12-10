@@ -185,25 +185,33 @@ and documented.
 
 ### Phase 5 — Governance and security
 
-Status: IN PROGRESS — GOVERNANCE PIPELINE NEXT
+Status: IN PROGRESS — TAGGING AND COMPUTE QUOTA DEPLOYED; CLOUD GUARD ASSESSMENT NEXT
 
 Dedicated implementation stack: stacks/20-governance
 
 Initial POC scope:
 
-- [ ] Create an OCI defined tag namespace.
-- [ ] Define standard governance tag keys.
+- [x] Create the OCI defined tag namespace `poc-governance`.
+- [x] Define six standard governance tag keys: Environment, Application, Owner, CostCenter, ManagedBy and DataClassification.
 - [ ] Configure defined tag defaults on selected compartments.
-- [ ] Implement OCI quota policies for resource guardrails.
-- [ ] Assess Cloud Guard configuration and prerequisites.
-- [ ] Review the Cloud Guard deployment plan before enabling or changing it.
-- [ ] Implement governance configuration validation in CI/CD.
+- [x] Deploy shape-specific Compute quota policy for `VM.Standard.E2.1.Micro` in APP-DEV-CMP and APP-TEST-CMP.
+- [ ] Assess Cloud Guard configuration, prerequisites and current tenancy state.
+- [ ] Review the Cloud Guard impact and plan before enabling or changing it.
+- [x] Implement governance configuration validation and plan/apply CI/CD.
 - [ ] Add OPA/Conftest policy checks.
 - [ ] Add Checkov scanning and evaluate custom checks.
 - [ ] Assess Security Zones for restricted workloads before any adoption.
 
+Deployment evidence (2026-12-10):
+
+- Defined-tag namespace and six tag definitions deployed successfully through run `48491217435` (7 added, 0 changed, 0 destroyed).
+- Shape-specific Compute quota deployed successfully through run `48512915717` (1 added, 0 changed, 0 destroyed).
+- Quota family/name: `compute-core` / `standard-e2-micro-core-count`; quota value 4 in each target application compartment. The statements use nested compartment paths under `ocipoc-poc-cmp`.
+- Quota OCID: `ocid1.quota.oc1..aaaaaaaascqtn2xddsl542uu6mliy5jewba2i5dkj6d5xxvhugp6bfyc7zzq`.
+
 Governance boundaries and limitations:
 
+- The deployed quota is shape-specific and is not a universal Compute OCPU ceiling or a limit on other shapes.
 - The governance stack must not recreate or overwrite Core Landing Zone foundation IAM policies.
 - The governance stack must not take ownership of the seven application IAM policies already deployed by the separate IAM Policy Management stack.
 - Existing freeform tags remain in place; defined tags will be introduced as an additional standard.
@@ -368,3 +376,5 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-09 | Deployed seven OCI IAM policies through the independent IAM Policy Management pipeline |
 | 2026-12-09 | Recorded the dedicated stacks/20-governance implementation scope and governance pipeline roadmap |
 | 2026-12-09 | Created and applied six environment compartments through the dedicated OpenTofu stack with a separate remote state; plan and apply showed 6 adds, 0 changes and 0 destroys |
+| 2026-12-10 | Deployed the `poc-governance` defined-tag namespace and six tag definitions through the protected governance pipeline |
+| 2026-12-10 | Deployed shape-specific `VM.Standard.E2.1.Micro` Compute quota policy for APP-DEV-CMP and APP-TEST-CMP; Cloud Guard assessment is next |
