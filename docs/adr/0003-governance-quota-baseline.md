@@ -86,7 +86,7 @@ This live configuration is the implemented baseline. The original 4/4 value in t
 
 ## 8. Relationship to the target compartment architecture
 
-The target organizational model now uses `ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp` and `ocipoc-prod-cmp` directly beneath the tenancy root. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments beneath `ocipoc-poc-cmp`.
+The target organizational model uses the desired names `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp` directly beneath the tenancy root. The live OCI compartments retain their existing `ocipoc-*` names during this POC. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain legacy POC compartments beneath the existing live `ocipoc-poc-cmp`.
 
 This ADR preserves the actual deployed quota evidence for those legacy compartments. It does not authorize new workloads, IAM policies or quota statements to target them. Before retiring or migrating the legacy compartments, inventory the governance stack state, quota policy, IAM policy scopes and any resources. Any change to the quota policy must be made through a separately reviewed governance plan and approved apply.
 
