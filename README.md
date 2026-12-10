@@ -56,4 +56,11 @@ The OCI provider version shown above was present in the local lockfile copied in
 
 ## Project status
 
-This repository is a proof of concept. A successful OpenTofu initialization and validation is a configuration compatibility result; it does not mean OCI resources have been deployed. Deployments require a separately reviewed plan and explicit approval.
+This repository is a proof of concept. The compartment foundation, Hub-and-Spoke networking components, Platform IAM, Application IAM, seven application IAM policies, governance defined-tag namespace and six tag definitions, and initial shape-specific Compute quota policy have been deployed through their respective workflows.
+
+Governance deployment evidence:
+- Defined tags: GitHub Actions run `48491217435`.
+- Compute quota policy: GitHub Actions run `48512915717`.
+- Cloud Guard assessment is the next governance activity; Cloud Guard enablement is not claimed as complete.
+
+A successful OpenTofu initialization, validation or plan is not itself a deployment. Infrastructure changes require a separately reviewed plan and explicit approval.
