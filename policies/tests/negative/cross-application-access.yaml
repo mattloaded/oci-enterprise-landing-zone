@@ -1,0 +1,18 @@
+# Expected to fail governance validation.
+# APP-DEV policies must never grant access to APP-TEST.
+
+test_name: reject-cross-application-access
+expected_result: fail
+
+expected_failure:
+  rule: deny_cross_application_compartment_scope
+  reason: APP-DEV policy cannot grant access to APP-TEST-CMP.
+
+policy:
+  category: application
+  application: app_dev
+  role: developer
+  compartment: APP-DEV-CMP
+
+  statements:
+    - "Allow group ocipoc-app-dev-developer-group to manage instance-family in compartment ocipoc-app-test-cmp"
