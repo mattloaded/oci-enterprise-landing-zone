@@ -1,0 +1,15 @@
+# Expected to pass governance validation.
+
+test_name: valid-app-developer-policy
+expected_result: pass
+
+policy:
+  category: application
+  application: app_dev
+  role: developer
+  compartment: APP-DEV-CMP
+
+  statements:
+    - "Allow group ocipoc-app-dev-developer-group to manage instance-family in compartment ocipoc-app-dev-cmp"
+    - "Allow group ocipoc-app-dev-developer-group to manage volume-family in compartment ocipoc-app-dev-cmp"
+    - "Allow group ocipoc-app-dev-developer-group to manage object-family in compartment ocipoc-app-dev-cmp"
