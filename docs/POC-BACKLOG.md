@@ -22,7 +22,7 @@ Build three independent IAM pipelines with separate responsibilities, validation
 ### 1.2 Application IAM Self-Service Pipeline
 
 - [x] Create separate application IAM request workflow.
-- [x] Support application selection as a workflow input (APP-DEV and APP-TEST).
+- [x] Support application selection as a workflow input (APP-DEV and APP-TEST; legacy POC scope only).
 - [x] Define developer, operator and read-only application roles.
 - [x] Manage application-specific group memberships for existing OCI users.
 - [x] Create six application-specific IAM groups.
@@ -34,14 +34,14 @@ Build three independent IAM pipelines with separate responsibilities, validation
 - [ ] Add request metadata and deployment audit records.
 
 Architecture note:
-APP-DEV-CMP and APP-TEST-CMP are separate compartments under POC-CMP. Existing shared networking and workload resources have not been migrated; resource migration is intentionally deferred until after the POC demo.
+APP-DEV-CMP and APP-TEST-CMP are legacy application compartments created during the original POC/IAM implementation beneath POC-CMP. The target organizational model is now four environment compartments directly beneath the tenancy root: POC, DEV, NONPROD and PROD. The legacy application compartments are not target destinations for new onboarding. Existing IAM policies, quota statements, workloads and state references must be inventoried before any migration or retirement; no automatic deletion or movement is authorized.
 
 ### 1.3 OCI IAM Policy Management Pipeline
 
 - [x] Create a separate OpenTofu IAM policy management stack.
 - [x] Manage OCI IAM policies through OpenTofu.
 - [x] Maintain policy definitions as code in Git.
-- [x] Separate APP-DEV and APP-TEST application role policies.
+- [x] Separate APP-DEV and APP-TEST application role policies (legacy POC policy scope; do not extend for new onboarding).
 - [x] Create a separate shared network-use policy in TOP-CMP.
 - [x] Use separate remote state ownership.
 - [x] Generate plan artifacts and require reviewer approval before apply.
@@ -68,7 +68,7 @@ The governance stack has separate state and deployment ownership. It must not re
 - [x] Create the OCI defined tag namespace `poc-governance`.
 - [x] Define six standard governance tag keys: Environment, Application, Owner, CostCenter, ManagedBy and DataClassification.
 - [ ] Configure defined tag defaults on selected compartments.
-- [x] Deploy shape-specific Compute quota policy for `VM.Standard.E2.1.Micro` in APP-DEV-CMP and APP-TEST-CMP.
+- [x] Deploy the initial shape-specific Compute quota policy for `VM.Standard.E2.1.Micro` in legacy APP-DEV-CMP and APP-TEST-CMP; this is historical POC scope, not the target environment quota design.
 - [ ] Assess Cloud Guard configuration and prerequisites.
 - [ ] Review Cloud Guard plan and impact before enabling or changing it.
 - [ ] Implement governance configuration validation in CI/CD.
@@ -77,7 +77,7 @@ The governance stack has separate state and deployment ownership. It must not re
 
 Deployment evidence:
 - Defined-tag namespace and six tag definitions deployed in run `48491217435`.
-- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). Its live OCI statements use quota family `compute-core`, quota name `standard-e2-micro-core-count`, with value 2 for APP-DEV-CMP and 4 for APP-TEST-CMP. The nested compartment paths begin with `ocipoc-poc-cmp`.
+- Compute quota policy deployed in run `48512915717` (1 added, 0 changed, 0 destroyed). Its live OCI statements use quota family `compute-core`, quota name `standard-e2-micro-core-count`, with value 2 for legacy APP-DEV-CMP and 4 for legacy APP-TEST-CMP. The nested compartment paths begin with `ocipoc-poc-cmp`. This remains a historical POC baseline pending a separately approved target-environment quota design.
 
 Quota limitation:
 This is a shape-specific core-count quota for `VM.Standard.E2.1.Micro`, not a universal OCPU ceiling or a limit on other shapes.
@@ -210,8 +210,10 @@ than requiring operators to manually run individual stacks.
 
 ### 9.1 Compartment factory
 
-- [ ] Define a versioned onboarding input schema and environment templates.
-- [ ] Create the parent compartment and pre-populated child compartments through a dedicated pipeline.
+- [x] Define the initial versioned onboarding input schema and POC request sample.
+- [ ] Align the request schema, sample and tests to the target root-level POC/DEV/NONPROD/PROD compartment hierarchy.
+- [ ] Define environment templates for the approved target hierarchy.
+- [ ] Create only the approved target environment compartments and any explicitly approved children through a dedicated pipeline; do not recreate legacy APP-DEV or APP-TEST compartments.
 - [ ] Validate compartment hierarchy, naming, tags, ownership and idempotency.
 - [ ] Publish compartment OCIDs as verified outputs for downstream stacks.
 
@@ -239,6 +241,9 @@ than requiring operators to manually run individual stacks.
 - [ ] Add post-deployment verification, outputs, audit metadata and deployment summary.
 - [ ] Handle retries and partial failures safely; do not automatically destroy successfully created infrastructure.
 - [ ] Document controlled change, expansion and decommission workflows; destructive teardown requires separate approval.
+
+Target compartment model:
+`ocipoc-poc-cmp`, `ocipoc-dev-cmp`, `ocipoc-nonprod-cmp` and `ocipoc-prod-cmp` are direct children of the tenancy root. `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` are legacy POC compartments and are excluded from new onboarding. Any retirement or migration requires dependency inventory and separate approval.
 
 Target sequence:
 Request → input validation → compartment hierarchy → hub provisioning or
