@@ -14,22 +14,22 @@ spec:
 
   compartments:
     hierarchy:
-      - name: ocipoc-poc-cmp
+      - name: poc-cmp
         description: Proof-of-concept environment compartment
         tags:
           Environment: POC
 
-      - name: ocipoc-dev-cmp
+      - name: dev-cmp
         description: Development environment compartment
         tags:
           Environment: Dev
 
-      - name: ocipoc-nonprod-cmp
+      - name: nonprod-cmp
         description: Non-production environment compartment
         tags:
           Environment: NonProd
 
-      - name: ocipoc-prod-cmp
+      - name: prod-cmp
         description: Production environment compartment
         tags:
           Environment: Prod
@@ -46,7 +46,7 @@ spec:
     applications:
       - name: App-Dev
         environment: Dev
-        compartment_name: ocipoc-dev-cmp
+        compartment_name: dev-cmp
         vcn_cidr: 10.20.0.0/16
         subnets:
           web: 10.20.0.0/20
@@ -55,7 +55,7 @@ spec:
 
       - name: App-Test
         environment: NonProd
-        compartment_name: ocipoc-nonprod-cmp
+        compartment_name: nonprod-cmp
         vcn_cidr: 10.20.0.0/16
         subnets:
           web: 10.30.0.0/20
