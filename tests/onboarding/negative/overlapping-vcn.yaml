@@ -67,7 +67,7 @@ spec:
 
       - name: App-Test
         environment: Test
-        vcn_cidr: 10.30.0.0/16
+        vcn_cidr: 10.20.0.0/16
         subnets:
           web: 10.30.0.0/20
           app: 10.30.16.0/20

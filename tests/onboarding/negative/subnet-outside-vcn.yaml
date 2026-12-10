@@ -61,7 +61,7 @@ spec:
         environment: Dev
         vcn_cidr: 10.20.0.0/16
         subnets:
-          web: 10.20.0.0/20
+          web: 10.40.0.0/20
           app: 10.20.16.0/20
           db: 10.20.32.0/20
 
