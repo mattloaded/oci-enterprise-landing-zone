@@ -128,5 +128,55 @@ class TestLandingZoneRequest(unittest.TestCase):
         )
 
 
+    def test_application_cannot_reference_root_compartment(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        request["spec"]["networking"]["applications"][0]["compartment_name"] = "dev-cmp"
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            errors,
+            "Application referencing a root compartment should fail validation.",
+        )
+        self.assertTrue(
+            any("does not match" in error for error in errors),
+            f"Expected schema rejection of root compartment name. Actual errors: {errors}",
+        )
+
+
+    def test_application_environment_suffix_mismatch_is_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        request["spec"]["compartments"]["hierarchy"][1]["children"][0]["name"] = "app-test-cmp"
+        request["spec"]["networking"]["applications"][0]["compartment_name"] = "app-test-cmp"
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("environment suffix" in error for error in errors),
+            f"Expected environment suffix mismatch to be rejected. Actual errors: {errors}",
+        )
+
+
+    def test_quota_cannot_reference_undeclared_compartment(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        request["spec"]["governance"]["compute_quotas"] = [
+            {
+                "compartment": "payments-dev-cmp",
+                "quota_name": "standard-e2-micro-core-count",
+                "value": 2,
+            }
+        ]
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("unknown compartment" in error for error in errors),
+            f"Expected undeclared quota compartment to be rejected. Actual errors: {errors}",
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
