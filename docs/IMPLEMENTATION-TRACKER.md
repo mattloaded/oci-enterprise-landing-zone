@@ -352,7 +352,7 @@ for supported workload provisioning workflows.
 
 ### Phase 11 — End-to-end Landing Zone provisioning and onboarding pipelines
 
-Status: IN PROGRESS — ARCHITECTURE DOCUMENTED; REQUEST ALIGNMENT NEXT
+Status: IN PROGRESS — ONBOARDING CONTRACT AND VALIDATION COMPLETED; SELF-SERVICE INTAKE NEXT
 
 Objective:
 Make new Landing Zone onboarding repeatable and largely self-service through
@@ -361,7 +361,15 @@ owned and independently state-managed.
 
 Planned capabilities:
 
-- [x] Define the initial versioned Landing Zone request schema and POC sample; align the sample and validator to the corrected environment hierarchy before provisioning integration.
+- [x] Define the versioned Landing Zone request contract (`landingzone.oci/v1alpha1`) and POC sample.
+- [x] Define the JSON Schema with strict object shapes, fixed root names, environment enum, CIDR syntax, hub create/reuse conditional fields, subnet tiers and governance quota structure.
+- [x] Implement the Python semantic validator for compartment hierarchy, environment-parent/suffix mapping, unique application names and compartment assignment, CIDR containment/overlap, and approved quota references.
+- [x] Add positive and negative onboarding fixtures and automated unit tests.
+- [x] Add GitHub Actions validation for pull requests, pushes affecting onboarding files and manual dispatch; validation does not require OCI credentials and does not provision OCI.
+- [ ] Build a GitHub Issue Form for one application onboarding request per issue.
+- [ ] Generate a request-specific YAML file from the issue form and open a pull request; keep the existing POC sample as a stable validation fixture.
+- [ ] Add platform review and explicit production approval controls before any production plan/apply.
+- [ ] Implement a compartment-factory pipeline that creates the parent compartment and pre-populated child compartments from approved templates.
 - [ ] Implement a compartment-factory pipeline that creates the parent compartment and pre-populated child compartments from approved templates.
 - [ ] Implement a Hub Landing Zone pipeline for hub provisioning or controlled insertion into an existing tenancy foundation.
 - [ ] Orchestrate hub networking dependencies, including VCN, DRG, attachments, route tables, gateways, shared subnets and required security controls.
@@ -382,10 +390,21 @@ Target compartment hierarchy:
 - The separate Oracle Core Landing Zone hierarchy, including its existing shared compartments and networking foundation, remains under its existing ownership. The `ocipoc` Core LZ service label is unchanged.
 - Do not delete or migrate legacy compartments/resources until IAM policies, quota statements, workloads and OpenTofu state references have been inventoried and a separate approved retirement/migration plan exists.
 
-Target workflow:
-Request/configuration → validate inputs → provision/verify compartments →
-provision or register hub → onboard application spokes → apply IAM and governance
-baselines → post-deployment verification and handoff.
+Current onboarding intake target:
+GitHub Issue Form → generated request YAML → pull request → schema and semantic
+validation → platform review/approval → stack-specific OpenTofu plans → protected,
+approved applies → post-deployment verification and handoff.
+
+The issue form and generator are not implemented yet. Direct YAML requests remain
+available to platform engineers. An issue submission must never trigger OCI
+provisioning directly. One application per issue is the initial design to keep
+ownership, review and audit scope clear.
+
+Production exposure is still an open policy decision. The current recommendation
+is to expose all four environment choices while requiring a separate, explicit
+platform approval gate for Prod. The Issue Form itself cannot enforce team
+membership; any author/team restriction must be implemented and tested in
+automation before the workflow is treated as a production control.
 
 Design constraints:
 - Reuse Oracle Core Landing Zone and existing stacks/modules wherever practical.
@@ -463,3 +482,5 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-10 | Documented the corrected root-level POC/DEV/NONPROD/PROD compartment model and classified APP-DEV/APP-TEST compartments as legacy POC resources pending dependency review and approved retirement/migration planning |
 | 2026-12-10 | Approved in-place rename of the four root-level environment compartments with OCIDs preserved; updated governance quota paths and passed preparation plan/validation workflow run `48562094186` (subsequently superseded by completed rename and clean governance verification) |
 | 2026-12-10 | Completed in-place rename of four root-level environment compartments through workflow run `48566370808` (0 added, 4 changed, 0 destroyed); preserved all OCIDs and verified governance alignment with clean plan run `48566842995` |
+| 2026-12-11 | Completed onboarding request contract, strict JSON Schema, Python semantic validation, positive/negative fixtures and GitHub Actions validation workflow; latest local verification passed 14/14 onboarding tests and the standalone request validator |
+| 2026-12-11 | Confirmed onboarding UX direction: GitHub Issue Form → generated request YAML → PR → validation → platform approval → separately approved stack plans/applies; Issue Form and generator remain pending |
