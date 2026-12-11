@@ -178,5 +178,19 @@ class TestLandingZoneRequest(unittest.TestCase):
         )
 
 
+    def test_duplicate_application_name_is_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        second_application = request["spec"]["networking"]["applications"][1]
+        second_application["name"] = request["spec"]["networking"]["applications"][0]["name"]
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("Duplicate application name" in error for error in errors),
+            f"Expected duplicate application name to be rejected. Actual errors: {errors}",
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
