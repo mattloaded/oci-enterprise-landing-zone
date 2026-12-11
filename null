@@ -1,0 +1,376 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://mattloaded.github.io/oci-enterprise-landing-zone/schemas/landing-zone-request.schema.json",
+    "title": "OCI Landing Zone Request",
+    "description": "Versioned configuration contract for OCI Landing Zone onboarding.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "apiVersion",
+        "kind",
+        "metadata",
+        "spec"
+    ],
+    "properties": {
+        "apiVersion": {
+            "const": "landingzone.oci/v1alpha1"
+        },
+        "kind": {
+            "const": "LandingZoneRequest"
+        },
+        "metadata": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "name",
+                "request_id",
+                "owner"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{2,49}$"
+                },
+                "request_id": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 50
+                },
+                "owner": {
+                    "type": "string",
+                    "minLength": 2
+                },
+                "description": {
+                    "type": "string"
+                }
+            }
+        },
+        "spec": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "tenancy",
+                "compartments",
+                "networking",
+                "identity",
+                "governance"
+            ],
+            "properties": {
+                "tenancy": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "region",
+                        "service_label"
+                    ],
+                    "properties": {
+                        "region": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2}-[a-z]+-[0-9]+$"
+                        },
+                        "service_label": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9]{1,14}$"
+                        }
+                    }
+                },
+                "compartments": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "hierarchy"
+                    ],
+                    "properties": {
+                        "hierarchy": {
+                            "type": "array",
+                            "minItems": 4,
+                            "maxItems": 4,
+                            "items": {
+                                "$ref": "#/$defs/rootCompartment"
+                            }
+                        }
+                    }
+                },
+                "networking": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "hub",
+                        "applications"
+                    ],
+                    "properties": {
+                        "hub": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "mode",
+                                "name"
+                            ],
+                            "properties": {
+                                "mode": {
+                                    "enum": [
+                                        "create",
+                                        "reuse"
+                                    ]
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "minLength": 2
+                                },
+                                "vcn_cidr": {
+                                    "$ref": "#/$defs/cidr"
+                                },
+                                "nva_subnet_cidr": {
+                                    "$ref": "#/$defs/cidr"
+                                },
+                                "existing": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "compartment_name",
+                                        "vcn_name",
+                                        "drg_name"
+                                    ],
+                                    "properties": {
+                                        "compartment_name": {
+                                            "type": "string"
+                                        },
+                                        "vcn_name": {
+                                            "type": "string"
+                                        },
+                                        "drg_name": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "allOf": [
+                                {
+                                    "if": {
+                                        "properties": {
+                                            "mode": {
+                                                "const": "create"
+                                            }
+                                        }
+                                    },
+                                    "then": {
+                                        "required": [
+                                            "vcn_cidr",
+                                            "nva_subnet_cidr"
+                                        ],
+                                        "not": {
+                                            "required": [
+                                                "existing"
+                                            ]
+                                        }
+                                    },
+                                    "else": {
+                                        "required": [
+                                            "existing"
+                                        ],
+                                        "not": {
+                                            "anyOf": [
+                                                {
+                                                    "required": [
+                                                        "vcn_cidr"
+                                                    ]
+                                                },
+                                                {
+                                                    "required": [
+                                                        "nva_subnet_cidr"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        "applications": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "environment",
+                                    "compartment_name",
+                                    "vcn_cidr",
+                                    "subnets"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "pattern": "^[A-Za-z][A-Za-z0-9-]{1,49}$"
+                                    },
+                                    "environment": {
+                                        "enum": [
+                                            "POC",
+                                            "Dev",
+                                            "NonProd",
+                                            "Prod"
+                                        ]
+                                    },
+                                    "vcn_cidr": {
+                                        "$ref": "#/$defs/cidr"
+                                    },
+                                    "subnets": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "web",
+                                            "app",
+                                            "db"
+                                        ],
+                                        "properties": {
+                                            "web": {
+                                                "$ref": "#/$defs/cidr"
+                                            },
+                                            "app": {
+                                                "$ref": "#/$defs/cidr"
+                                            },
+                                            "db": {
+                                                "$ref": "#/$defs/cidr"
+                                            }
+                                        }
+                                    },
+                                    "compartment_name": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9-]*-(poc|dev|test|prod)-cmp$"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "identity": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "profile"
+                    ],
+                    "properties": {
+                        "profile": {
+                            "type": "string",
+                            "minLength": 2
+                        }
+                    }
+                },
+                "governance": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "profile",
+                        "compute_quotas",
+                        "cloud_guard"
+                    ],
+                    "properties": {
+                        "profile": {
+                            "type": "string",
+                            "minLength": 2
+                        },
+                        "compute_quotas": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "compartment",
+                                    "quota_name",
+                                    "value"
+                                ],
+                                "properties": {
+                                    "compartment": {
+                                        "type": "string"
+                                    },
+                                    "quota_name": {
+                                        "type": "string"
+                                    },
+                                    "value": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    }
+                                }
+                            }
+                        },
+                        "cloud_guard": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "enabled"
+                            ],
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "$defs": {
+        "cidr": {
+            "type": "string",
+            "pattern": "^(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])/(3[0-2]|[12]?[0-9])$"
+        },
+        "rootCompartment": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "name",
+                "description"
+            ],
+            "properties": {
+                "name": {
+                    "enum": [
+                        "poc-cmp",
+                        "dev-cmp",
+                        "nonprod-cmp",
+                        "prod-cmp"
+                    ]
+                },
+                "description": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/applicationCompartment"
+                    }
+                }
+            }
+        },
+        "applicationCompartment": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "name",
+                "description"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*-(poc|dev|test|prod)-cmp$"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        }
+    }
+}
