@@ -5,7 +5,7 @@ metadata:
   name: poc-landing-zone
   request_id: POC-001
   owner: platform-team
-  description: Negative fixture containing a legacy nested compartment
+  description: OCI Enterprise Landing Zone POC using the four-compartment target hierarchy
 
 spec:
   tenancy:
@@ -13,31 +13,48 @@ spec:
     service_label: ocipoc
 
   compartments:
+
     hierarchy:
       - name: poc-cmp
         description: Proof-of-concept environment compartment
         tags:
           Environment: POC
-        children:
-          - name: ocipoc-app-dev-cmp
-            description: Legacy application compartment
-            tags:
-              Environment: POC
+        children: []
 
       - name: dev-cmp
         description: Development environment compartment
         tags:
           Environment: Dev
+        children:
+          - name: app-dev-cmp
+            description: Application Dev workload compartment
+            tags:
+              Application: App-Dev
+              Environment: Dev
+            children:
+              - name: component-dev-cmp
+                description: Application Dev workload compartment
+                tags:
+                  Application: App-Dev
+                  Environment: Dev
 
       - name: nonprod-cmp
         description: Non-production environment compartment
         tags:
           Environment: NonProd
+        children:
+          - name: app-test-cmp
+            description: Application Test workload compartment
+            tags:
+              Application: App-Test
+              Environment: NonProd
 
       - name: prod-cmp
         description: Production environment compartment
         tags:
           Environment: Prod
+        children: []
+
 
   networking:
     hub:
@@ -47,18 +64,20 @@ spec:
         compartment_name: ocipoc-network-cmp
         vcn_name: Network-Hub-VCN
         drg_name: ocipoc-hub-drg
+
     applications:
       - name: App-Dev
         environment: Dev
-        compartment_name: dev-cmp
+        compartment_name: app-dev-cmp
         vcn_cidr: 10.20.0.0/16
         subnets:
           web: 10.20.0.0/20
           app: 10.20.16.0/20
           db: 10.20.32.0/20
+
       - name: App-Test
         environment: NonProd
-        compartment_name: nonprod-cmp
+        compartment_name: app-test-cmp
         vcn_cidr: 10.30.0.0/16
         subnets:
           web: 10.30.0.0/20

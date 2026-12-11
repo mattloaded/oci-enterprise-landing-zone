@@ -63,12 +63,48 @@ class TestLandingZoneRequest(unittest.TestCase):
         self.assert_fixture_fails("invalid-quota.yaml", "Quota name is not approved")
 
     def test_legacy_nested_compartment_is_rejected(self):
-        self.assert_fixture_fails("legacy-nested-compartment.yaml", "nested compartments found")
+        self.assert_fixture_fails(
+            "legacy-nested-compartment.yaml",
+            "Additional properties are not allowed",
+        )
 
     def test_application_environment_compartment_mismatch_is_rejected(self):
         self.assert_fixture_fails(
             "application-compartment-mismatch.yaml",
-            "must target nonprod-cmp",
+            "belongs to dev-cmp",
+        )
+
+    def test_application_compartment_cannot_be_shared(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        # Make App-Test reference the same child compartment as App-Dev.
+        request["spec"]["networking"]["applications"][1]["compartment_name"] = (
+            "app-dev-cmp"
+        )
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("assigned to more than one application" in error for error in errors),
+            f"Expected shared application compartment to be rejected: {errors}",
+        )
+
+    def test_unused_application_compartment_is_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        # Declare a valid Prod child compartment without assigning it to an application.
+        request["spec"]["compartments"]["hierarchy"][3]["children"] = [
+            {
+                "name": "orphan-prod-cmp",
+                "description": "Unassigned production application compartment",
+            }
+        ]
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("not assigned to any application" in error for error in errors),
+            f"Expected unused application compartment to be rejected: {errors}",
         )
 
 
