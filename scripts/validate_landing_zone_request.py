@@ -1,8 +1,10 @@
+
 #!/usr/bin/env python3
 
 import argparse
 import ipaddress
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -28,6 +30,13 @@ ENVIRONMENT_COMPARTMENTS = {
     "Prod": "prod-cmp",
 }
 
+ENVIRONMENT_SUFFIXES = {
+    "POC": "poc",
+    "Dev": "dev",
+    "NonProd": "test",
+    "Prod": "prod",
+}
+
 ALLOWED_QUOTAS = {
     "standard-e2-micro-core-count",
 }
@@ -50,42 +59,88 @@ def validate_schema(request, schema):
     return errors
 
 
-def collect_compartments(compartments, parent=None):
+def collect_compartments(compartments, parent=None, depth=0):
     result = []
+
     for compartment in compartments:
-        result.append({"name": compartment["name"], "parent": parent})
+        result.append({
+            "name": compartment["name"],
+            "parent": parent,
+            "depth": depth,
+        })
+
         result.extend(
-            collect_compartments(compartment.get("children", []), compartment["name"])
+            collect_compartments(
+                compartment.get("children", []),
+                compartment["name"],
+                depth + 1,
+            )
         )
+
     return result
 
 
 def validate_compartments(request):
     errors = []
+
     hierarchy = request["spec"]["compartments"]["hierarchy"]
     compartments = collect_compartments(hierarchy)
 
     names = [item["name"].lower() for item in compartments]
+
     if len(names) != len(set(names)):
         errors.append("Duplicate compartment names found in hierarchy.")
 
     root_names = {item["name"] for item in hierarchy}
+
     if root_names != TARGET_COMPARTMENTS:
         missing = sorted(TARGET_COMPARTMENTS - root_names)
         unexpected = sorted(root_names - TARGET_COMPARTMENTS)
-        if missing:
-            errors.append(f"Target hierarchy is missing root compartments: {', '.join(missing)}.")
-        if unexpected:
-            errors.append(f"Unexpected root compartments in target hierarchy: {', '.join(unexpected)}.")
 
-    nested = [item["name"] for item in compartments if item["parent"] is not None]
-    if nested:
+        if missing:
+            errors.append(
+                f"Target hierarchy is missing root compartments: {', '.join(missing)}."
+            )
+
+        if unexpected:
+            errors.append(
+                f"Unexpected root compartments in target hierarchy: {', '.join(unexpected)}."
+            )
+
+    unsupported = [
+        item["name"]
+        for item in compartments
+        if item["depth"] > 1
+    ]
+
+    if unsupported:
         errors.append(
-            "The target model requires four direct tenancy-root compartments and no child compartments; "
-            f"nested compartments found: {', '.join(nested)}."
+            "Application compartments cannot contain further nested compartments; "
+            f"unsupported nesting found: {', '.join(unsupported)}."
         )
 
-    return errors, {item["name"] for item in compartments}
+    parent_by_name = {
+        item["name"]: item["parent"]
+        for item in compartments
+    }
+
+    compartment_names = {
+        item["name"]
+        for item in compartments
+    }
+
+    application_compartments = {
+        item["name"]
+        for item in compartments
+        if item["depth"] == 1
+    }
+
+    return (
+        errors,
+        compartment_names,
+        parent_by_name,
+        application_compartments,
+    )
 
 
 def parse_network(value, label, errors):
@@ -96,36 +151,71 @@ def parse_network(value, label, errors):
         return None
 
 
-def validate_networking(request, compartment_names):
+def validate_networking(
+    request,
+    compartment_names,
+    parent_by_name,
+    application_compartments,
+):
     errors = []
+
     networking = request["spec"]["networking"]
     applications = networking["applications"]
 
     app_networks = []
     app_names = set()
+    assigned_compartments = set()
 
     for app in applications:
         name = app["name"]
+        normalized_name = name.lower()
 
-        if name.lower() in app_names:
+        if normalized_name in app_names:
             errors.append(f"Duplicate application name: {name}")
-        app_names.add(name.lower())
+
+        app_names.add(normalized_name)
 
         environment = app["environment"]
-        expected_compartment = ENVIRONMENT_COMPARTMENTS[environment]
+        expected_parent = ENVIRONMENT_COMPARTMENTS[environment]
+        expected_suffix = ENVIRONMENT_SUFFIXES[environment]
         actual_compartment = app["compartment_name"]
 
         if actual_compartment not in compartment_names:
             errors.append(
                 f"{name} references unknown target compartment: {actual_compartment}."
             )
-        if actual_compartment != expected_compartment:
-            errors.append(
-                f"{name} environment {environment} must target "
-                f"{expected_compartment}, not {actual_compartment}."
-            )
+        else:
+            actual_parent = parent_by_name[actual_compartment]
+
+            if actual_compartment not in application_compartments:
+                errors.append(
+                    f"{name} must reference an application child compartment, "
+                    f"not root compartment {actual_compartment}."
+                )
+
+            elif actual_parent != expected_parent:
+                errors.append(
+                    f"{name} environment {environment} must reference a child "
+                    f"of {expected_parent}, but {actual_compartment} belongs "
+                    f"to {actual_parent}."
+                )
+
+            if actual_compartment in assigned_compartments:
+                errors.append(
+                    f"Application compartment {actual_compartment} is assigned "
+                    "to more than one application."
+                )
+
+            assigned_compartments.add(actual_compartment)
+
+            if not actual_compartment.endswith(f"-{expected_suffix}-cmp"):
+                errors.append(
+                    f"{name} compartment {actual_compartment} must use the "
+                    f"environment suffix '-{expected_suffix}-cmp'."
+                )
 
         vcn = parse_network(app["vcn_cidr"], f"{name} VCN", errors)
+
         if vcn is None:
             continue
 
@@ -134,6 +224,7 @@ def validate_networking(request, compartment_names):
 
         for tier, cidr in app["subnets"].items():
             subnet = parse_network(cidr, f"{name} {tier} subnet", errors)
+
             if subnet is None:
                 continue
 
@@ -148,15 +239,25 @@ def validate_networking(request, compartment_names):
             for tier_b, subnet_b in subnet_networks[index + 1:]:
                 if subnet_a.overlaps(subnet_b):
                     errors.append(
-                        f"{name} subnet overlap: {tier_a} {subnet_a} and {tier_b} {subnet_b}."
+                        f"{name} subnet overlap: {tier_a} {subnet_a} "
+                        f"and {tier_b} {subnet_b}."
                     )
 
     for index, (name_a, network_a) in enumerate(app_networks):
         for name_b, network_b in app_networks[index + 1:]:
             if network_a.overlaps(network_b):
                 errors.append(
-                    f"Application VCN overlap: {name_a} {network_a} and {name_b} {network_b}."
+                    f"Application VCN overlap: {name_a} {network_a} "
+                    f"and {name_b} {network_b}."
                 )
+
+    unused_compartments = application_compartments - assigned_compartments
+
+    if unused_compartments:
+        errors.append(
+            "Application compartments not assigned to any application: "
+            f"{', '.join(sorted(unused_compartments))}."
+        )
 
     return errors
 
@@ -169,29 +270,52 @@ def validate_governance(request, compartment_names):
         compartment = quota["compartment"]
         quota_name = quota["quota_name"]
 
-        if compartment not in TARGET_COMPARTMENTS or compartment not in compartment_names:
+        if compartment not in compartment_names:
             errors.append(
-                f"Quota references a compartment outside the four-compartment target hierarchy: {compartment}."
+                f"Quota references an unknown compartment: {compartment}."
             )
 
         if quota_name not in ALLOWED_QUOTAS:
-            errors.append(f"Quota name is not approved for this POC: {quota_name}.")
+            errors.append(
+                f"Quota name is not approved for this POC: {quota_name}."
+            )
 
         if quota["value"] < 1:
-            errors.append(f"Quota value must be positive for {compartment}.")
+            errors.append(
+                f"Quota value must be positive for {compartment}."
+            )
 
     return errors
 
 
 def validate_request(request, schema):
     errors = validate_schema(request, schema)
+
     if errors:
         return errors
 
-    compartment_errors, compartment_names = validate_compartments(request)
+    (
+        compartment_errors,
+        compartment_names,
+        parent_by_name,
+        application_compartments,
+    ) = validate_compartments(request)
+
     errors.extend(compartment_errors)
-    errors.extend(validate_networking(request, compartment_names))
-    errors.extend(validate_governance(request, compartment_names))
+
+    errors.extend(
+        validate_networking(
+            request,
+            compartment_names,
+            parent_by_name,
+            application_compartments,
+        )
+    )
+
+    errors.extend(
+        validate_governance(request, compartment_names)
+    )
+
     return errors
 
 
@@ -199,14 +323,26 @@ def main():
     parser = argparse.ArgumentParser(
         description="Validate an OCI Landing Zone onboarding request."
     )
-    parser.add_argument("--request", type=Path, default=DEFAULT_REQUEST,
-                        help="Path to the onboarding YAML request.")
-    parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA,
-                        help="Path to the JSON schema.")
+
+    parser.add_argument(
+        "--request",
+        type=Path,
+        default=DEFAULT_REQUEST,
+        help="Path to the onboarding YAML request.",
+    )
+
+    parser.add_argument(
+        "--schema",
+        type=Path,
+        default=DEFAULT_SCHEMA,
+        help="Path to the JSON schema.",
+    )
+
     args = parser.parse_args()
 
     try:
         request = load_yaml(args.request)
+
         if args.schema.suffix in (".yaml", ".yml"):
             schema = load_yaml(args.schema)
         else:
@@ -222,17 +358,21 @@ def main():
     except FileNotFoundError as exc:
         print(f"FAIL: File not found: {exc.filename}")
         return 1
+
     except yaml.YAMLError as exc:
         print(f"FAIL: Invalid YAML: {exc}")
         return 1
+
     except Exception as exc:
         print(f"FAIL: Validation could not run: {exc}")
         return 1
 
     if errors:
         print("Landing Zone request validation: FAILED")
+
         for error in errors:
             print(f"  - {error}")
+
         return 1
 
     print("Landing Zone request validation: PASSED")
@@ -241,6 +381,7 @@ def main():
     print(f"Hub mode: {request['spec']['networking']['hub']['mode']}")
     print(f"Applications: {len(request['spec']['networking']['applications'])}")
     print("Compartment hierarchy and governance references: valid")
+
     return 0
 
 
