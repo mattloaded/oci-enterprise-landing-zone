@@ -50,6 +50,26 @@ class TestLandingZoneRequest(unittest.TestCase):
         errors = validate_request(request, self.schema)
         self.assertEqual(errors, [], f"Positive request should pass validation: {errors}")
 
+
+    def test_missing_environment_root_is_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+        request["spec"]["compartments"]["hierarchy"] = [
+            compartment
+            for compartment in request["spec"]["compartments"]["hierarchy"]
+            if compartment["name"] != "prod-cmp"
+        ]
+
+        errors = validate_request(request, self.schema)
+        self.assertTrue(
+            errors,
+            "Request missing the prod-cmp root should fail validation.",
+        )
+        self.assertTrue(
+            any("too short" in error for error in errors),
+            f"Expected missing-root schema error. Actual errors: {errors}",
+        )
+
+
     def test_duplicate_compartment_is_rejected(self):
         self.assert_fixture_fails("duplicate-compartment.yaml", "Duplicate compartment names")
 
