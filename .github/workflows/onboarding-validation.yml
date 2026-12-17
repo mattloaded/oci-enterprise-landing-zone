@@ -9,11 +9,12 @@ on:
     paths:
       - "schemas/landing-zone-request.schema.json"
       - "config/onboarding/**"
-      - "scripts/validate_landing_zone_request.py"
       - "tests/onboarding/**"
       - ".github/workflows/onboarding-validation.yml"
       - "scripts/generate_landing_zone_request.py"
       - "scripts/validate_landing_zone_request.py"
+      - ".github/ISSUE_TEMPLATE/application-onboarding.yml"
+      - ".github/workflows/application-onboarding-request.yml"
 
   push:
     branches:
@@ -21,11 +22,12 @@ on:
     paths:
       - "schemas/landing-zone-request.schema.json"
       - "config/onboarding/**"
-      - "scripts/validate_landing_zone_request.py"
       - "tests/onboarding/**"
       - ".github/workflows/onboarding-validation.yml"
       - "scripts/generate_landing_zone_request.py"
       - "scripts/validate_landing_zone_request.py"
+      - ".github/ISSUE_TEMPLATE/application-onboarding.yml"
+      - ".github/workflows/application-onboarding-request.yml"
 
 permissions:
   contents: read
