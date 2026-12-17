@@ -72,59 +72,73 @@ body:
     validations:
       required: true
 
+
   - type: markdown
     attributes:
       value: |
         ## Network Configuration
 
-        Provide non-overlapping CIDR ranges for the application VCN and its
-        three subnets. All subnet ranges must be contained within the VCN CIDR.
+        Provide the application VCN CIDR and the number of subnets required.
+
+        Subnet names and CIDRs are optional. You may provide complete or
+        partial subnet details. The platform team will review and complete
+        missing details during network design.
+
+        Do not assume that every application requires Web, App or DB tiers.
 
   - type: input
     id: vcn_cidr
     attributes:
       label: Application VCN CIDR
-      description: The IPv4 CIDR block allocated to this application's VCN.
+      description: The IPv4 CIDR block requested for this application's VCN.
       placeholder: 10.40.0.0/16
     validations:
       required: true
 
-  - type: input
-    id: web_subnet_cidr
+  - type: dropdown
+    id: requested_subnet_count
     attributes:
-      label: Web subnet CIDR
-      description: CIDR range for the web tier.
-      placeholder: 10.40.0.0/20
-    validations:
-      required: true
-
-  - type: input
-    id: app_subnet_cidr
-    attributes:
-      label: Application subnet CIDR
-      description: CIDR range for the application tier.
-      placeholder: 10.40.16.0/20
-    validations:
-      required: true
-
-  - type: input
-    id: db_subnet_cidr
-    attributes:
-      label: Database subnet CIDR
-      description: CIDR range for the database tier.
-      placeholder: 10.40.32.0/20
-    validations:
-      required: true
-
-  - type: checkboxes
-    id: acknowledgements
-    attributes:
-      label: Request acknowledgements
-      description: Confirm the following before submitting.
+      label: Number of application subnets required
+      description: Select the total number of subnets required (1–16).
       options:
-        - label: I confirm that the requested CIDR ranges have been reviewed and do not conflict with existing network allocations.
-          required: true
-        - label: I confirm that the application owner is aware of and approves this onboarding request.
-          required: true
-        - label: I understand that submitting this request does not automatically provision OCI resources.
+        - "1"
+        - "2"
+        - "3"
+        - "4"
+        - "5"
+        - "6"
+        - "7"
+        - "8"
+        - "9"
+        - "10"
+        - "11"
+        - "12"
+        - "13"
+        - "14"
+        - "15"
+        - "16"
+    validations:
+      required: true
+
+  - type: textarea
+    id: subnet_definitions
+    attributes:
+      label: Optional subnet names and CIDRs
+      description: |
+        Optional. Enter one subnet per line.
+
+        Supported formats:
+        name: frontend, cidr: 10.40.0.0/20
+        name: backend
+        cidr: 10.40.16.0/20
+
+        You may provide a name only, a CIDR only, or both.
+        Leave blank if you want the platform team to define all subnet details.
+      placeholder: |
+        name: frontend, cidr: 10.40.0.0/20
+        name: backend
+        name: database, cidr: 10.40.32.0/20
+    validations:
+      required: false
+        - label: Any subnet CIDRs I have supplied have been reviewed and are not known to conflict with existing network allocations.
           required: true
