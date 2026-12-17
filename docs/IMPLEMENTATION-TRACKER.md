@@ -352,7 +352,7 @@ for supported workload provisioning workflows.
 
 ### Phase 11 — End-to-end Landing Zone provisioning and onboarding pipelines
 
-Status: IN PROGRESS — ONBOARDING CONTRACT AND VALIDATION COMPLETED; SELF-SERVICE INTAKE NEXT
+Status: IN PROGRESS — REQUEST CONTRACT, VALIDATION AND ISSUE-TO-PR INTAKE COMPLETED; PROVISIONING NOT STARTED
 
 Objective:
 Make new Landing Zone onboarding repeatable and largely self-service through
@@ -366,11 +366,10 @@ Planned capabilities:
 - [x] Implement the Python semantic validator for compartment hierarchy, environment-parent/suffix mapping, unique application names and compartment assignment, CIDR containment/overlap, and approved quota references.
 - [x] Add positive and negative onboarding fixtures and automated unit tests.
 - [x] Add GitHub Actions validation for pull requests, pushes affecting onboarding files and manual dispatch; validation does not require OCI credentials and does not provision OCI.
-- [ ] Build a GitHub Issue Form for one application onboarding request per issue.
-- [ ] Generate a request-specific YAML file from the issue form and open a pull request; keep the existing POC sample as a stable validation fixture.
+- [x] Build a GitHub Issue Form for one application onboarding request per issue.
+- [x] Generate a request-specific YAML file from the issue form and open a pull request; keep the existing POC sample as a stable validation fixture.
 - [ ] Add platform review and explicit production approval controls before any production plan/apply.
-- [ ] Implement a compartment-factory pipeline that creates the parent compartment and pre-populated child compartments from approved templates.
-- [ ] Implement a compartment-factory pipeline that creates the parent compartment and pre-populated child compartments from approved templates.
+- [ ] Implement a dedicated application compartment-factory stack and approval-gated pipeline to create application child compartments beneath the correct environment root.
 - [ ] Implement a Hub Landing Zone pipeline for hub provisioning or controlled insertion into an existing tenancy foundation.
 - [ ] Orchestrate hub networking dependencies, including VCN, DRG, attachments, route tables, gateways, shared subnets and required security controls.
 - [ ] Implement an application/spoke onboarding pipeline that creates application compartments, VCNs and subnet tiers and attaches them to the approved hub.
@@ -395,16 +394,9 @@ GitHub Issue Form → generated request YAML → pull request → schema and sem
 validation → platform review/approval → stack-specific OpenTofu plans → protected,
 approved applies → post-deployment verification and handoff.
 
-The issue form and generator are not implemented yet. Direct YAML requests remain
-available to platform engineers. An issue submission must never trigger OCI
-provisioning directly. One application per issue is the initial design to keep
-ownership, review and audit scope clear.
+The GitHub Issue Form and generator are implemented. PR #7 (source issue #6) was merged to `main` on 2026-12-17 after its generated manifest passed validation and the onboarding test suite. The intake workflow creates a request-specific YAML file and PR; it does not provision OCI. One application per issue remains the initial design to keep ownership, review and audit scope clear.
 
-Production exposure is still an open policy decision. The current recommendation
-is to expose all four environment choices while requiring a separate, explicit
-platform approval gate for Prod. The Issue Form itself cannot enforce team
-membership; any author/team restriction must be implemented and tested in
-automation before the workflow is treated as a production control.
+Production exposure and requester authorization remain policy decisions to resolve before production use. The Issue Form itself cannot enforce team membership; any author/team restriction must be implemented and tested in automation before the workflow is treated as a production control.
 
 Design constraints:
 - Reuse Oracle Core Landing Zone and existing stacks/modules wherever practical.
@@ -484,3 +476,31 @@ Items still under design or validation must be identified accordingly.
 | 2026-12-10 | Completed in-place rename of four root-level environment compartments through workflow run `48566370808` (0 added, 4 changed, 0 destroyed); preserved all OCIDs and verified governance alignment with clean plan run `48566842995` |
 | 2026-12-11 | Completed onboarding request contract, strict JSON Schema, Python semantic validation, positive/negative fixtures and GitHub Actions validation workflow; latest local verification passed 14/14 onboarding tests and the standalone request validator |
 | 2026-12-11 | Confirmed onboarding UX direction: GitHub Issue Form → generated request YAML → PR → validation → platform approval → separately approved stack plans/applies; Issue Form and generator remain pending |
+
+
+## 12. Session checkpoint — 2026-12-17
+
+Completed since the previous checkpoint:
+
+- [x] Implemented the application onboarding GitHub Issue Form and issue-to-YAML generator.
+- [x] Implemented automated PR validation of generated onboarding request manifests.
+- [x] Added regression coverage for optional subnet responses and generator/validator behavior.
+- [x] Merged PR [#7](https://github.com/mattloaded/oci-enterprise-landing-zone/pull/7) into \`main\` (merge commit \`d5a9d5df5967fbec90c3150feb92f57100ad9071\`).
+- [x] Verified PR workflow run \`50079898308\`: generated manifest validation passed and all 35 onboarding tests passed.
+- [x] Confirmed the intake workflow does not contain OCI provisioning or OpenTofu apply steps.
+
+Current boundary:
+
+The merged onboarding capability ends at a validated, reviewed and merged request manifest. No OCI compartments, VCNs, subnets, IAM policies or governance resources are provisioned by this intake workflow.
+
+Next approved implementation sequence:
+
+1. Define and implement a dedicated application compartment factory with its own OpenTofu stack and remote state.
+2. Build a plan workflow that consumes a merged request and creates a saved, reviewable plan.
+3. Build a separate apply workflow that applies only the exact reviewed plan after protected GitHub Environment approval.
+4. Add application networking/spoke provisioning as a separate stack after the compartment factory contract is stable.
+5. Integrate IAM and governance baselines without taking ownership of existing legacy resources.
+
+The application compartment factory must create application child compartments under exactly one of the approved roots (\`poc-cmp\`, \`dev-cmp\`, \`nonprod-cmp\`, \`prod-cmp\`) according to the request environment. Do not create new root compartments, do not use legacy \`ocipoc-app-dev-cmp\` or \`ocipoc-app-test-cmp\` for new onboarding, and do not migrate or delete existing resources as part of this work.
+
+The approved orchestration model keeps stack states and ownership separate. Planning is a separate action from request merge; applying requires approval and must use the exact saved plan associated with the reviewed source commit. Failed or partial onboarding must not trigger automatic destructive rollback.
