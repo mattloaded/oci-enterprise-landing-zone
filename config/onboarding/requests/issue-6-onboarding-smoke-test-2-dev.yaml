@@ -1,0 +1,61 @@
+apiVersion: landingzone.oci/v1alpha1
+kind: LandingZoneRequest
+metadata:
+  name: onboard-6
+  request_id: GH-6
+  owner: platform-test
+  description: Test automated onboarding workflow
+spec:
+  tenancy:
+    region: ap-mumbai-1
+    service_label: ocipoc
+  compartments:
+    hierarchy:
+    - name: poc-cmp
+      description: POC environment
+      tags:
+        Environment: POC
+      children: []
+    - name: dev-cmp
+      description: Development environment
+      tags:
+        Environment: Dev
+      children:
+      - name: onboarding-smoke-test-2-dev-cmp
+        description: Application onboarding-smoke-test-2 workload compartment
+        tags:
+          Application: onboarding-smoke-test-2
+          Environment: Dev
+    - name: nonprod-cmp
+      description: Non-production environment
+      tags:
+        Environment: NonProd
+      children: []
+    - name: prod-cmp
+      description: Production environment
+      tags:
+        Environment: Prod
+      children: []
+  networking:
+    hub:
+      mode: reuse
+      name: Network-Hub-VCN
+      existing:
+        compartment_name: ocipoc-network-cmp
+        vcn_name: Network-Hub-VCN
+        drg_name: ocipoc-hub-drg
+    applications:
+    - name: onboarding-smoke-test-2
+      environment: Dev
+      compartment_name: onboarding-smoke-test-2-dev-cmp
+      vcn_cidr: 10.40.0.0/16
+      subnets:
+        requested_count: 2
+        definitions: []
+  identity:
+    profile: application-standard
+  governance:
+    profile: poc-baseline
+    compute_quotas: []
+    cloud_guard:
+      enabled: false
