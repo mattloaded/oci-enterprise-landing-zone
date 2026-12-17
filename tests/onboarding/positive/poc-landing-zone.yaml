@@ -82,11 +82,11 @@ spec:
           requested_count: 3
           definitions:
             - name: web
-              cidr: 10.20.0.0/20
+              cidr: 10.30.0.0/20
             - name: app
-              cidr: 10.20.16.0/20
+              cidr: 10.30.16.0/20
             - name: db
-              cidr: 10.20.32.0/20
+              cidr: 10.30.32.0/20
 
   identity:
     profile: application-standard
