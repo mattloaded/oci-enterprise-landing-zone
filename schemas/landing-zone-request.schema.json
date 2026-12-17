@@ -218,20 +218,45 @@
                   "subnets": {
                     "type": "object",
                     "additionalProperties": false,
+                    "description": "Flexible application subnet requirements. Names and CIDRs may be supplied independently; missing details are allocated by the platform team.",
                     "required": [
-                      "web",
-                      "app",
-                      "db"
+                      "requested_count",
+                      "definitions"
                     ],
                     "properties": {
-                      "web": {
-                        "$ref": "#/$defs/cidr"
+                      "requested_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 16,
+                        "description": "Number of application subnets requested."
                       },
-                      "app": {
-                        "$ref": "#/$defs/cidr"
-                      },
-                      "db": {
-                        "$ref": "#/$defs/cidr"
+                      "definitions": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "description": "Optional subnet details supplied by the application team.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{1,29}$",
+                              "description": "Optional subnet name. The platform generates a name when omitted."
+                            },
+                            "cidr": {
+                              "$ref": "#/$defs/cidr",
+                              "description": "Optional subnet CIDR. The platform allocates a CIDR when omitted."
+                            }
+                          },
+                          "anyOf": [
+                            {
+                              "required": ["name"]
+                            },
+                            {
+                              "required": ["cidr"]
+                            }
+                          ]
+                        }
                       }
                     }
                   },
