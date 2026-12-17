@@ -238,7 +238,7 @@ Run the tests:
 python -m unittest discover -s tests\onboarding -p "test_*.py" -v
 ```
 
-The locally reported suite passed with **5 tests**. The workflow installs Python 3.12, PyYAML and jsonschema, runs the default request validator, then runs the onboarding unit tests.
+The latest locally reported suite passed with **14 tests (14/14)**. The standalone request validator also passed. The workflow installs Python 3.12, PyYAML and jsonschema, runs the default request validator, then runs the onboarding unit tests.
 
 ### 5.4 Trigger the GitHub Actions workflow
 
@@ -257,6 +257,80 @@ This workflow requires no OCI credentials and makes no OCI changes.
 - Put a subnet outside its VCN.
 
 Do not commit a deliberately invalid request to `main`. Restore the sample after the demonstration.
+
+### 5.5 Current compartment contract and validation coverage
+
+The onboarding contract has now been aligned to the corrected environment hierarchy:
+
+```text
+Tenancy root
+├── poc-cmp
+│   └── application-specific POC child compartments (when requested)
+├── dev-cmp
+│   └── <application>-dev-cmp
+├── nonprod-cmp
+│   └── <application>-test-cmp
+└── prod-cmp
+    └── <application>-prod-cmp
+```
+
+The fixed roots are exactly `poc-cmp`, `dev-cmp`, `nonprod-cmp` and `prod-cmp`.
+Application compartments are direct children of the corresponding environment root;
+a second child level is not allowed. Each application/environment maps to the
+correct root and suffix (POC → `poc`, Dev → `dev`, NonProd → `test`, Prod →
+`prod`). Each application must have its own child compartment.
+
+The validator additionally checks duplicate application names, shared or unused
+application compartments, VCN CIDR overlap, subnet containment and subnet overlap,
+and quota references against the declared hierarchy and the POC allow-list.
+
+The current sample remains a validation fixture, not an onboarding submission:
+- Request: `poc-landing-zone`, request ID `POC-001`, owner `platform-team`.
+- Region: `ap-mumbai-1`; service label: `ocipoc`.
+- Four fixed root compartments; App-Dev child under `dev-cmp`; App-Test child under `nonprod-cmp`.
+- Hub mode: `reuse`, referencing `Network-Hub-VCN` in `ocipoc-network-cmp`.
+- App-Dev VCN: `10.20.0.0/16`; App-Test VCN: `10.30.0.0/16`.
+- Identity profile: `application-standard`; governance profile: `poc-baseline`; Cloud Guard disabled.
+
+Legacy compartments `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` remain untouched.
+The Core LZ service label `ocipoc` and existing shared network compartment are not
+renamed by this contract work.
+
+### 5.6 Self-service onboarding — next implementation module
+
+The agreed direction is:
+
+```text
+GitHub Issue Form
+      ↓
+Generate request-specific YAML
+      ↓
+Open pull request
+      ↓
+JSON Schema + semantic validation
+      ↓
+Platform review and approval
+      ↓
+Stack-specific OpenTofu plans
+      ↓
+Protected, approved applies
+      ↓
+Post-deployment verification and audit
+```
+
+Initial design constraints:
+- One application per onboarding issue.
+- Keep direct YAML submission available for platform engineers.
+- Store generated requests separately from the stable POC validation sample.
+- Issue submission must never provision OCI resources.
+- Production must require an explicit platform approval control.
+- The current recommendation is to expose all four environments but require a
+  separate approval gate for Prod. This policy decision is still awaiting confirmation.
+- GitHub Issue Forms do not themselves enforce author membership. Any restriction
+  to platform-team members must be enforced by automation, not by the form UI.
+
+Not implemented yet: the Issue Form, request generator, request-specific PR
+automation, production approval guard and end-to-end provisioning orchestrator.
 
 ---
 
