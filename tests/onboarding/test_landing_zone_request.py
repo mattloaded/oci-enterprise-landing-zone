@@ -50,6 +50,110 @@ class TestLandingZoneRequest(unittest.TestCase):
         errors = validate_request(request, self.schema)
         self.assertEqual(errors, [], f"Positive request should pass validation: {errors}")
 
+    def test_empty_subnet_definitions_are_allowed(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        request["spec"]["networking"]["applications"][0]["subnets"]["definitions"] = []
+
+        errors = validate_request(request, self.schema)
+
+        self.assertEqual(
+            errors,
+            [],
+            f"Empty subnet definitions should be allowed: {errors}",
+        )
+
+
+    def test_partial_subnet_definitions_are_allowed(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        app = request["spec"]["networking"]["applications"][0]
+        app["subnets"]["requested_count"] = 3
+        app["subnets"]["definitions"] = [
+            {"name": "frontend"},
+            {"cidr": "10.20.16.0/20"},
+        ]
+
+        errors = validate_request(request, self.schema)
+
+        self.assertEqual(
+            errors,
+            [],
+            f"Partial subnet definitions should be allowed: {errors}",
+        )
+
+
+    def test_subnet_definitions_exceeding_requested_count_are_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        app = request["spec"]["networking"]["applications"][0]
+        app["subnets"]["requested_count"] = 2
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("exceeds the requested count" in error for error in errors),
+            f"Expected excessive subnet definitions to be rejected: {errors}",
+        )
+
+
+    def test_duplicate_subnet_names_are_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        app = request["spec"]["networking"]["applications"][0]
+        app["subnets"]["definitions"][1]["name"] = (
+            app["subnets"]["definitions"][0]["name"]
+        )
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("duplicate subnet name" in error.lower() for error in errors),
+            f"Expected duplicate subnet names to be rejected: {errors}",
+        )
+
+
+    def test_overlapping_subnet_cidrs_are_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        app = request["spec"]["networking"]["applications"][0]
+        app["subnets"]["definitions"][1]["cidr"] = "10.20.0.0/20"
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("subnet overlap" in error.lower() for error in errors),
+            f"Expected overlapping subnet CIDRs to be rejected: {errors}",
+        )
+
+
+    def test_subnet_cidr_outside_vcn_is_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        app = request["spec"]["networking"]["applications"][0]
+        app["subnets"]["definitions"][0]["cidr"] = "10.40.0.0/20"
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            any("is not contained within VCN" in error for error in errors),
+            f"Expected subnet CIDR outside VCN to be rejected: {errors}",
+        )
+
+
+    def test_subnet_definition_without_name_or_cidr_is_rejected(self):
+        request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
+
+        app = request["spec"]["networking"]["applications"][0]
+        app["subnets"]["definitions"][0] = {}
+
+        errors = validate_request(request, self.schema)
+
+        self.assertTrue(
+            errors,
+            "A subnet definition without a name or CIDR should fail validation.",
+        )
+
 
     def test_missing_environment_root_is_rejected(self):
         request = load_request(POSITIVE_DIR / "poc-landing-zone.yaml")
