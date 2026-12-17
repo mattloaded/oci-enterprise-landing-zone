@@ -26,10 +26,10 @@ The first provisioning implementation will be the **application compartment fact
 
 | Request environment | Existing parent compartment |
 |---|---|
-| POC | \`poc-cmp\` |
-| Dev | \`dev-cmp\` |
-| NonProd | \`nonprod-cmp\` |
-| Prod | \`prod-cmp\` |
+| POC | `poc-cmp` |
+| Dev | `dev-cmp` |
+| NonProd | `nonprod-cmp` |
+| Prod | `prod-cmp` |
 
 The four environment root compartments are existing tenancy resources and are not to be recreated by the application factory.
 
@@ -44,7 +44,7 @@ Application networking, IAM and governance remain separate deployment stacks wit
 - Protected GitHub Environment approval is mandatory before apply.
 - Production requester authorization and Prod-specific approval policy must be implemented and tested before production use.
 - Existing Core Landing Zone resources, shared networking, IAM policies, quota statements and legacy application compartments must not be silently moved, imported, replaced or deleted.
-- The legacy \`ocipoc-app-dev-cmp\` and \`ocipoc-app-test-cmp\` compartments are excluded from new onboarding.
+- The legacy `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` compartments are excluded from new onboarding.
 - Partial failures must not trigger automatic destructive rollback; recovery requires a separately reviewed action.
 - No stack may take ownership of resources already managed by another stack without an explicit migration decision.
 
@@ -68,7 +68,7 @@ Application networking, IAM and governance remain separate deployment stacks wit
 ## Implementation status at decision time
 
 - **Implemented:** issue intake, manifest generation, PR creation and automated validation.
-- **Verified:** PR #7 merged; workflow run \`50079898308\` passed generated-manifest validation and 35 onboarding tests.
+- **Verified:** PR #7 merged; workflow run `50079898308` passed generated-manifest validation and 35 onboarding tests.
 - **Not implemented:** compartment factory, onboarding plan workflow, protected onboarding apply workflow, application networking orchestration and post-deployment verification.
 
 This ADR records the approved direction; it does not claim the provisioning pipeline is already deployed.
