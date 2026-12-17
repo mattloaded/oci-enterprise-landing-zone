@@ -1,0 +1,130 @@
+
+name: Application Onboarding Request
+description: Request onboarding of a new application into the OCI Enterprise Landing Zone.
+title: "Application onboarding request"
+labels:
+  - application-onboarding
+  - needs-validation
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## OCI Enterprise Landing Zone — Application Onboarding
+
+        Submit one application per request.
+
+        The platform team will review your request and generate an onboarding
+        configuration Pull Request. Submitting this form does not provision
+        OCI resources.
+
+        Production requests require additional platform-team approval.
+
+  - type: input
+    id: application_name
+    attributes:
+      label: Application identifier
+      description: |
+        Enter a lowercase application identifier using letters, numbers and
+        hyphens. This becomes the basis for the application compartment name.
+        Example: payments, customer-portal, data-platform.
+      placeholder: payments
+    validations:
+      required: true
+
+  - type: textarea
+    id: application_description
+    attributes:
+      label: Application description
+      description: Describe the application's purpose and business function.
+      placeholder: Explain what this application does and why it needs OCI resources.
+    validations:
+      required: true
+
+  - type: input
+    id: application_owner
+    attributes:
+      label: Application owner / team
+      description: Enter the owning team or accountable application owner.
+      placeholder: payments-team
+    validations:
+      required: true
+
+  - type: input
+    id: technical_contact
+    attributes:
+      label: Technical contact email
+      description: Used by the platform team for onboarding clarifications. This is issue-only information and is not currently part of the YAML contract.
+      placeholder: team@example.com
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Target environment
+      description: Select the environment in which the application will be onboarded.
+      options:
+        - POC
+        - Dev
+        - NonProd
+        - Prod
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        ## Network Configuration
+
+        Provide non-overlapping CIDR ranges for the application VCN and its
+        three subnets. All subnet ranges must be contained within the VCN CIDR.
+
+  - type: input
+    id: vcn_cidr
+    attributes:
+      label: Application VCN CIDR
+      description: The IPv4 CIDR block allocated to this application's VCN.
+      placeholder: 10.40.0.0/16
+    validations:
+      required: true
+
+  - type: input
+    id: web_subnet_cidr
+    attributes:
+      label: Web subnet CIDR
+      description: CIDR range for the web tier.
+      placeholder: 10.40.0.0/20
+    validations:
+      required: true
+
+  - type: input
+    id: app_subnet_cidr
+    attributes:
+      label: Application subnet CIDR
+      description: CIDR range for the application tier.
+      placeholder: 10.40.16.0/20
+    validations:
+      required: true
+
+  - type: input
+    id: db_subnet_cidr
+    attributes:
+      label: Database subnet CIDR
+      description: CIDR range for the database tier.
+      placeholder: 10.40.32.0/20
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Request acknowledgements
+      description: Confirm the following before submitting.
+      options:
+        - label: I confirm that the requested CIDR ranges have been reviewed and do not conflict with existing network allocations.
+          required: true
+        - label: I confirm that the application owner is aware of and approves this onboarding request.
+          required: true
+        - label: I understand that submitting this request does not automatically provision OCI resources.
+          required: true
