@@ -92,6 +92,13 @@ def parse_issue_body(body):
 
 
 def parse_subnet_definitions(value):
+    if not value or value.strip().lower() in {
+        "_no response_",
+        "no response",
+        "none",
+        "n/a",
+    }:
+        return []
     """Parse one subnet per line; name and CIDR may be supplied independently."""
     definitions = []
 
