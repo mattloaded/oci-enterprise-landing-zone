@@ -314,3 +314,40 @@ All operations must preserve existing state boundaries and resource ownership.
 ---
 
 **Document status:** Proposed architecture for Phase 11. This document describes the intended design, not a claim that end-to-end provisioning has already been implemented.
+
+## 12. Implementation checkpoint — 2026-12-17
+
+### Implemented
+
+The request-intake portion of this architecture is now implemented:
+
+- GitHub Issue Form for one application per request.
+- Issue-to-YAML generator with controlled defaults.
+- Automated pull request creation.
+- PR validation of generated manifests and onboarding tests.
+- Smoke-test PR #7 merged to `main` (merge commit `d5a9d5df5967fbec90c3150feb92f57100ad9071`).
+- Successful PR workflow run `50079898308`; generated manifest validation passed and all 35 onboarding tests passed.
+
+This is an intake milestone only. It does not provision OCI resources.
+
+### Approved next-stage implementation order
+
+1. **Application compartment factory:** create a dedicated stack that creates application child compartments under existing `poc-cmp`, `dev-cmp`, `nonprod-cmp` or `prod-cmp` roots according to the validated request.
+2. **Plan workflow:** select a merged manifest, revalidate it, generate a saved plan and publish the plan plus source/request metadata for review.
+3. **Approval-gated apply:** use a separate workflow and protected GitHub Environment; verify that the saved plan belongs to the reviewed source commit and apply that exact artifact.
+4. **Application networking stack:** only after the compartment factory contract and outputs are stable, create spoke VCNs/subnets and attach them to the approved shared hub.
+5. **IAM and governance integration:** reuse existing pipelines and policies within their current ownership boundaries.
+
+### Non-negotiable controls
+
+- Merging a request must never trigger an apply.
+- The plan and apply stages must be separate.
+- Apply must use the exact reviewed saved plan, not a newly generated plan.
+- Each stack keeps its own remote state and explicit resource ownership.
+- The four environment root compartments are pre-existing foundations; the application factory creates children only.
+- Legacy `ocipoc-app-dev-cmp` and `ocipoc-app-test-cmp` are excluded from new onboarding.
+- Existing Core Landing Zone, networking, IAM and governance resources must not be silently moved, imported, replaced or deleted.
+- Partial failure must not trigger automatic destructive rollback.
+- Production requester authorization and Prod-specific approval policy must be implemented and tested before production use.
+
+**Document status:** Intake architecture implemented; provisioning architecture approved as the next direction but not yet implemented.
