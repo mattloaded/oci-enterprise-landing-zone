@@ -264,9 +264,9 @@ verification and handoff.
 
 Verification evidence:
 
-- PR #7 merged to \`main\` on 2026-12-17; merge commit: \`d5a9d5df5967fbec90c3150feb92f57100ad9071\`.
-- PR validation run: \`50079898308\`.
-- Generated request: \`config/onboarding/requests/issue-6-onboarding-smoke-test-2-dev.yaml\`.
+- PR #7 merged to `main` on 2026-12-17; merge commit: `d5a9d5df5967fbec90c3150feb92f57100ad9071`.
+- PR validation run: `50079898308`.
+- Generated request: `config/onboarding/requests/issue-6-onboarding-smoke-test-2-dev.yaml`.
 - The generated manifest passed the standalone Landing Zone request validator.
 - Onboarding test suite passed: 35 tests.
 - The intake workflow only generates and validates configuration and opens a PR. It does not authenticate to OCI, run OpenTofu, or provision resources.
@@ -278,7 +278,7 @@ This status supersedes earlier backlog statements that the Issue Form and genera
 The next work item is the application compartment factory, not direct end-to-end provisioning.
 
 1. Define a dedicated OpenTofu stack for application child compartments, with independent remote state and explicit ownership.
-2. Map each request environment to its existing root compartment: POC → \`poc-cmp\`, Dev → \`dev-cmp\`, NonProd → \`nonprod-cmp\`, Prod → \`prod-cmp\`.
+2. Map each request environment to its existing root compartment: POC → `poc-cmp`, Dev → `dev-cmp`, NonProd → `nonprod-cmp`, Prod → `prod-cmp`.
 3. Build a plan workflow that consumes only a merged request manifest and produces a saved plan artifact.
 4. Require review of the plan and protected GitHub Environment approval before apply.
 5. Apply only the exact saved plan associated with the reviewed commit; verify commit identity, artifact integrity/availability and workflow provenance.
@@ -288,7 +288,7 @@ The next work item is the application compartment factory, not direct end-to-end
 ### 10.3 Explicit non-goals for the next step
 
 - Do not create or rename the four tenancy-root environment compartments.
-- Do not use legacy \`ocipoc-app-dev-cmp\` or \`ocipoc-app-test-cmp\` for new requests.
+- Do not use legacy `ocipoc-app-dev-cmp` or `ocipoc-app-test-cmp` for new requests.
 - Do not modify existing IAM policies, quota statements, Core Landing Zone resources or network resources as a side effect.
 - Do not let request submission or PR merge trigger an OCI apply.
 - Do not combine compartment, network, IAM and governance resources into one OpenTofu state.
