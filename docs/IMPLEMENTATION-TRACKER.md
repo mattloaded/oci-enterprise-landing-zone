@@ -485,8 +485,8 @@ Completed since the previous checkpoint:
 - [x] Implemented the application onboarding GitHub Issue Form and issue-to-YAML generator.
 - [x] Implemented automated PR validation of generated onboarding request manifests.
 - [x] Added regression coverage for optional subnet responses and generator/validator behavior.
-- [x] Merged PR [#7](https://github.com/mattloaded/oci-enterprise-landing-zone/pull/7) into \`main\` (merge commit \`d5a9d5df5967fbec90c3150feb92f57100ad9071\`).
-- [x] Verified PR workflow run \`50079898308\`: generated manifest validation passed and all 35 onboarding tests passed.
+- [x] Merged PR [#7](https://github.com/mattloaded/oci-enterprise-landing-zone/pull/7) into `main` (merge commit `d5a9d5df5967fbec90c3150feb92f57100ad9071`).
+- [x] Verified PR workflow run `50079898308`: generated manifest validation passed and all 35 onboarding tests passed.
 - [x] Confirmed the intake workflow does not contain OCI provisioning or OpenTofu apply steps.
 
 Current boundary:
@@ -501,6 +501,6 @@ Next approved implementation sequence:
 4. Add application networking/spoke provisioning as a separate stack after the compartment factory contract is stable.
 5. Integrate IAM and governance baselines without taking ownership of existing legacy resources.
 
-The application compartment factory must create application child compartments under exactly one of the approved roots (\`poc-cmp\`, \`dev-cmp\`, \`nonprod-cmp\`, \`prod-cmp\`) according to the request environment. Do not create new root compartments, do not use legacy \`ocipoc-app-dev-cmp\` or \`ocipoc-app-test-cmp\` for new onboarding, and do not migrate or delete existing resources as part of this work.
+The application compartment factory must create application child compartments under exactly one of the approved roots (`poc-cmp`, `dev-cmp`, `nonprod-cmp`, `prod-cmp`) according to the request environment. Do not create new root compartments, do not use legacy `ocipoc-app-dev-cmp` or `ocipoc-app-test-cmp` for new onboarding, and do not migrate or delete existing resources as part of this work.
 
 The approved orchestration model keeps stack states and ownership separate. Planning is a separate action from request merge; applying requires approval and must use the exact saved plan associated with the reviewed source commit. Failed or partial onboarding must not trigger automatic destructive rollback.
