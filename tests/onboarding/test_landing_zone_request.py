@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from validate_landing_zone_request import validate_request
+from scripts.validate_landing_zone_request import validate_request
 
 
 SCHEMA_PATH = ROOT / "schemas" / "landing-zone-request.schema.json"

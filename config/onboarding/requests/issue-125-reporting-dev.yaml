@@ -1,0 +1,65 @@
+apiVersion: landingzone.oci/v1alpha1
+kind: LandingZoneRequest
+metadata:
+  name: onboard-125
+  request_id: GH-125
+  owner: reporting-team
+  description: Reporting application with partially defined subnet requirements.
+spec:
+  tenancy:
+    region: ap-mumbai-1
+    service_label: ocipoc
+  compartments:
+    hierarchy:
+    - name: poc-cmp
+      description: POC environment
+      tags:
+        Environment: POC
+      children: []
+    - name: dev-cmp
+      description: Development environment
+      tags:
+        Environment: Dev
+      children:
+      - name: reporting-dev-cmp
+        description: Application reporting workload compartment
+        tags:
+          Application: reporting
+          Environment: Dev
+    - name: nonprod-cmp
+      description: Non-production environment
+      tags:
+        Environment: NonProd
+      children: []
+    - name: prod-cmp
+      description: Production environment
+      tags:
+        Environment: Prod
+      children: []
+  networking:
+    hub:
+      mode: reuse
+      name: Network-Hub-VCN
+      existing:
+        compartment_name: ocipoc-network-cmp
+        vcn_name: Network-Hub-VCN
+        drg_name: ocipoc-hub-drg
+    applications:
+    - name: reporting
+      environment: Dev
+      compartment_name: reporting-dev-cmp
+      vcn_cidr: 10.60.0.0/16
+      subnets:
+        requested_count: 3
+        definitions:
+        - name: frontend
+          cidr: 10.60.0.0/20
+        - name: backend
+        - cidr: 10.60.16.0/20
+  identity:
+    profile: application-standard
+  governance:
+    profile: poc-baseline
+    compute_quotas: []
+    cloud_guard:
+      enabled: false

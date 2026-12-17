@@ -12,6 +12,8 @@ on:
       - "scripts/validate_landing_zone_request.py"
       - "tests/onboarding/**"
       - ".github/workflows/onboarding-validation.yml"
+      - "scripts/generate_landing_zone_request.py"
+      - "scripts/validate_landing_zone_request.py"
 
   push:
     branches:
@@ -22,6 +24,8 @@ on:
       - "scripts/validate_landing_zone_request.py"
       - "tests/onboarding/**"
       - ".github/workflows/onboarding-validation.yml"
+      - "scripts/generate_landing_zone_request.py"
+      - "scripts/validate_landing_zone_request.py"
 
 permissions:
   contents: read

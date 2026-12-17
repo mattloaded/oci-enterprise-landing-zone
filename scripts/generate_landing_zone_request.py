@@ -10,7 +10,10 @@ from pathlib import Path
 
 import yaml
 
-from validate_landing_zone_request import validate_request
+try:
+    from .validate_landing_zone_request import validate_request
+except ImportError:
+    from validate_landing_zone_request import validate_request
 
 
 ROOT = Path(__file__).resolve().parents[1]
