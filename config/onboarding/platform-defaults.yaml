@@ -1,0 +1,56 @@
+apiVersion: landingzone.oci/v1alpha1
+kind: LandingZonePlatformDefaults
+
+metadata:
+  name: default-platform-profile
+
+tenancy:
+  region: ap-mumbai-1
+  service_label: ocipoc
+
+compartments:
+  roots:
+    - key: poc
+      name: poc-cmp
+      description: POC environment
+      environment: POC
+
+    - key: dev
+      name: dev-cmp
+      description: Development environment
+      environment: Dev
+
+    - key: nonprod
+      name: nonprod-cmp
+      description: Non-production environment
+      environment: NonProd
+
+    - key: prod
+      name: prod-cmp
+      description: Production environment
+      environment: Prod
+
+networking:
+  hub:
+    mode: reuse
+    name: Network-Hub-VCN
+    existing:
+      compartment_name: ocipoc-network-cmp
+      vcn_name: Network-Hub-VCN
+      drg_name: ocipoc-hub-drg
+
+identity:
+  profile: application-standard
+
+governance:
+  profile: poc-baseline
+  compute_quotas: []
+  cloud_guard:
+    enabled: false
+
+onboarding:
+  maximum_subnets_per_application: 16
+  require_vcn_cidr: true
+  require_subnet_cidrs: false
+  require_subnet_names: false
+  production_requires_additional_approval: true
