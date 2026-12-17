@@ -229,3 +229,33 @@ These paths are proposed; none of these artifacts exists yet.
 - `scripts/validate_landing_zone_request.py`
 - `tests/onboarding/`
 - `.github/workflows/onboarding-validation.yml`
+
+
+## 11. Implemented intake status — 2026-12-17
+
+The first self-service intake milestone is implemented and merged.
+
+- GitHub Issue Form: implemented for one application onboarding request per issue.
+- Generator: converts the issue form response into a request-specific YAML manifest using controlled platform defaults.
+- Pull request automation: creates a request branch and PR containing the generated manifest.
+- Validation: the PR workflow validates generated request manifests and runs onboarding unit tests.
+- Merge evidence: PR #7, source issue #6, merged into \`main\` with merge commit \`d5a9d5df5967fbec90c3150feb92f57100ad9071\`.
+- CI evidence: run \`50079898308\` completed successfully; the generated request passed validation and 35 tests passed.
+
+The issue-to-PR workflow is an intake and configuration-generation workflow only. It does not call OCI APIs, initialize OpenTofu for deployment, create a plan or provision resources. A merged manifest is an approved configuration candidate for the next platform-controlled stage; it is not by itself authorization to apply infrastructure.
+
+## 12. Provisioning stage — approved direction, not yet implemented
+
+The next stage will introduce an explicit plan/review/apply lifecycle:
+
+1. A platform-controlled action selects a merged request manifest.
+2. The request is revalidated before planning.
+3. The compartment factory generates a saved OpenTofu plan using the existing environment root compartment.
+4. The plan, source commit and request identifier are retained as review evidence.
+5. A separate apply workflow requires approval through a protected GitHub Environment.
+6. The apply workflow verifies and applies the exact saved plan; it must not silently regenerate a different plan.
+7. Outputs and verification results are recorded for downstream networking, IAM and governance stages.
+
+The first implementation scope is the application compartment factory only. Application networking, IAM and governance remain separate stacks with independent state and resource ownership. The application child compartment must be placed beneath the environment root selected by the request; the four root compartments are existing tenancy resources and are not to be recreated by onboarding.
+
+No provisioning workflow has been implemented as of this checkpoint. The current intake flow must remain non-provisioning.
