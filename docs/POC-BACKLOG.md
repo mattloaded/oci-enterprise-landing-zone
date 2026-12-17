@@ -249,3 +249,49 @@ Target sequence:
 Request → input validation → compartment hierarchy → hub provisioning or
 registration → application spoke onboarding → IAM/governance baselines →
 verification and handoff.
+
+
+## 10. Checkpoint update — 2026-12-17
+
+### 10.1 Application onboarding intake — completed
+
+- [x] Publish the GitHub Issue Form for one application per request.
+- [x] Generate a request-specific YAML manifest from the issue submission.
+- [x] Open a pull request containing the generated manifest.
+- [x] Validate generated request manifests in GitHub Actions.
+- [x] Run positive and negative onboarding unit tests in CI.
+- [x] Merge smoke-test PR [#7](https://github.com/mattloaded/oci-enterprise-landing-zone/pull/7) after successful PR validation.
+
+Verification evidence:
+
+- PR #7 merged to \`main\` on 2026-12-17; merge commit: \`d5a9d5df5967fbec90c3150feb92f57100ad9071\`.
+- PR validation run: \`50079898308\`.
+- Generated request: \`config/onboarding/requests/issue-6-onboarding-smoke-test-2-dev.yaml\`.
+- The generated manifest passed the standalone Landing Zone request validator.
+- Onboarding test suite passed: 35 tests.
+- The intake workflow only generates and validates configuration and opens a PR. It does not authenticate to OCI, run OpenTofu, or provision resources.
+
+This status supersedes earlier backlog statements that the Issue Form and generator were still pending.
+
+### 10.2 Next implementation — approval-gated provisioning
+
+The next work item is the application compartment factory, not direct end-to-end provisioning.
+
+1. Define a dedicated OpenTofu stack for application child compartments, with independent remote state and explicit ownership.
+2. Map each request environment to its existing root compartment: POC → \`poc-cmp\`, Dev → \`dev-cmp\`, NonProd → \`nonprod-cmp\`, Prod → \`prod-cmp\`.
+3. Build a plan workflow that consumes only a merged request manifest and produces a saved plan artifact.
+4. Require review of the plan and protected GitHub Environment approval before apply.
+5. Apply only the exact saved plan associated with the reviewed commit; verify commit identity, artifact integrity/availability and workflow provenance.
+6. Keep application networking in a separate stack and implement it only after compartment-factory outputs and contracts are stable.
+7. Integrate IAM and governance through their existing ownership boundaries; do not silently import, move, replace or delete legacy resources.
+
+### 10.3 Explicit non-goals for the next step
+
+- Do not create or rename the four tenancy-root environment compartments.
+- Do not use legacy \`ocipoc-app-dev-cmp\` or \`ocipoc-app-test-cmp\` for new requests.
+- Do not modify existing IAM policies, quota statements, Core Landing Zone resources or network resources as a side effect.
+- Do not let request submission or PR merge trigger an OCI apply.
+- Do not combine compartment, network, IAM and governance resources into one OpenTofu state.
+- Do not perform automatic destructive rollback after partial deployment; recovery must be explicit and reviewed.
+
+Production requester authorization, Prod-specific approval policy and the exact GitHub Environment reviewer configuration remain to be designed and tested before production use.
