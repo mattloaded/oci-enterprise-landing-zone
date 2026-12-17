@@ -64,6 +64,22 @@ jobs:
         run: |
           python scripts/validate_landing_zone_request.py
 
+      - name: Validate generated onboarding requests
+        run: |
+          shopt -s nullglob
+          requests=(config/onboarding/requests/*.yaml)
+
+          if [ ${#requests[@]} -eq 0 ]; then
+            echo "No generated onboarding requests found."
+            exit 0
+          fi
+
+          for request in "${requests[@]}"; do
+            echo "Validating: ${request}"
+            python scripts/validate_landing_zone_request.py \
+              --request "${request}"
+          done
+
       - name: Run onboarding positive and negative tests
         run: |
           python -m unittest discover \
