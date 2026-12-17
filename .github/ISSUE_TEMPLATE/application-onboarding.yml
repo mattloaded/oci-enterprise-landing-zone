@@ -140,5 +140,16 @@ body:
         name: database, cidr: 10.40.32.0/20
     validations:
       required: false
+
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Request acknowledgements
+      description: Confirm the following before submitting.
+      options:
         - label: Any subnet CIDRs I have supplied have been reviewed and are not known to conflict with existing network allocations.
+          required: true
+        - label: I confirm that the application owner is aware of and approves this onboarding request.
+          required: true
+        - label: I understand that submitting this request does not automatically provision OCI resources.
           required: true
