@@ -219,29 +219,66 @@ def validate_networking(
         if vcn is None:
             continue
 
+
         app_networks.append((name, vcn))
+
+        subnet_config = app["subnets"]
+        requested_count = subnet_config["requested_count"]
+        definitions = subnet_config["definitions"]
+
+        if len(definitions) > requested_count:
+            errors.append(
+                f"{name} defines {len(definitions)} subnets, "
+                f"which exceeds the requested count of {requested_count}."
+            )
+
+        subnet_names = set()
         subnet_networks = []
 
-        for tier, cidr in app["subnets"].items():
-            subnet = parse_network(cidr, f"{name} {tier} subnet", errors)
+        for index, definition in enumerate(definitions, start=1):
+            subnet_name = definition.get("name")
+            cidr = definition.get("cidr")
+
+            display_name = subnet_name or f"unnamed subnet #{index}"
+
+            if subnet_name:
+                normalized_subnet_name = subnet_name.lower()
+
+                if normalized_subnet_name in subnet_names:
+                    errors.append(
+                        f"{name} has duplicate subnet name: {subnet_name}."
+                    )
+
+                subnet_names.add(normalized_subnet_name)
+
+            if not cidr:
+                continue
+
+            subnet = parse_network(
+                cidr,
+                f"{name} {display_name} subnet",
+                errors,
+            )
 
             if subnet is None:
                 continue
 
             if subnet.version != vcn.version or not subnet.subnet_of(vcn):
                 errors.append(
-                    f"{name} {tier} subnet {subnet} is not contained within VCN {vcn}."
+                    f"{name} {display_name} subnet {subnet} "
+                    f"is not contained within VCN {vcn}."
                 )
 
-            subnet_networks.append((tier, subnet))
+            subnet_networks.append((display_name, subnet))
 
-        for index, (tier_a, subnet_a) in enumerate(subnet_networks):
-            for tier_b, subnet_b in subnet_networks[index + 1:]:
+        for index, (name_a, subnet_a) in enumerate(subnet_networks):
+            for name_b, subnet_b in subnet_networks[index + 1:]:
                 if subnet_a.overlaps(subnet_b):
                     errors.append(
-                        f"{name} subnet overlap: {tier_a} {subnet_a} "
-                        f"and {tier_b} {subnet_b}."
+                        f"{name} subnet overlap: {name_a} {subnet_a} "
+                        f"and {name_b} {subnet_b}."
                     )
+
 
     for index, (name_a, network_a) in enumerate(app_networks):
         for name_b, network_b in app_networks[index + 1:]:
