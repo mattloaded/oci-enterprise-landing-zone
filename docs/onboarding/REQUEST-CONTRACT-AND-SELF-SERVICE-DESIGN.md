@@ -239,8 +239,8 @@ The first self-service intake milestone is implemented and merged.
 - Generator: converts the issue form response into a request-specific YAML manifest using controlled platform defaults.
 - Pull request automation: creates a request branch and PR containing the generated manifest.
 - Validation: the PR workflow validates generated request manifests and runs onboarding unit tests.
-- Merge evidence: PR #7, source issue #6, merged into \`main\` with merge commit \`d5a9d5df5967fbec90c3150feb92f57100ad9071\`.
-- CI evidence: run \`50079898308\` completed successfully; the generated request passed validation and 35 tests passed.
+- Merge evidence: PR #7, source issue #6, merged into `main` with merge commit `d5a9d5df5967fbec90c3150feb92f57100ad9071`.
+- CI evidence: run `50079898308` completed successfully; the generated request passed validation and 35 tests passed.
 
 The issue-to-PR workflow is an intake and configuration-generation workflow only. It does not call OCI APIs, initialize OpenTofu for deployment, create a plan or provision resources. A merged manifest is an approved configuration candidate for the next platform-controlled stage; it is not by itself authorization to apply infrastructure.
 
