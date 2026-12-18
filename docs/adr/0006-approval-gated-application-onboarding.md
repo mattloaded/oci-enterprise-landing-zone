@@ -72,3 +72,14 @@ Application networking, IAM and governance remain separate deployment stacks wit
 - **Not implemented:** compartment factory, onboarding plan workflow, protected onboarding apply workflow, application networking orchestration and post-deployment verification.
 
 This ADR records the approved direction; it does not claim the provisioning pipeline is already deployed.
+
+
+## Implementation checkpoint — 2026-12-18
+
+The application compartment stack and plan-only workflow have now been implemented and verified. GitHub Actions run 50248538359 (job 154978021873) succeeded on main at commit b474c911ea8945986af8fca265c77328495950aa.
+
+The workflow resolved request GH-6, validated its merged manifest, exported the trusted environment root IDs from Stack 15, generated Stack 16 inputs, initialized the request-specific remote state, verified request identity, generated a saved plan and uploaded the plan artifact. The plan for onboarding-smoke-test-2-dev-cmp under dev-cmp is 1 to add, 0 to change, 0 to destroy. The uploaded artifact includes the binary plan, readable plan, metadata and lockfile; it expires 2026-12-19 07:30:51 UTC.
+
+The workflow's missing Python dependency was resolved by pinning jsonschema 4.23.0 alongside PyYAML 6.0.2.
+
+This verifies planning and artifact publication only. It does not mean the application compartment exists in OCI. The apply workflow remains to be implemented and tested, including protected-environment approval, exact saved-plan provenance, source/request identity, freshness and artifact checks. Production requester authorization and Prod-specific approval policy remain prerequisites before production use.

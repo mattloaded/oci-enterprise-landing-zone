@@ -504,3 +504,34 @@ Next approved implementation sequence:
 The application compartment factory must create application child compartments under exactly one of the approved roots (`poc-cmp`, `dev-cmp`, `nonprod-cmp`, `prod-cmp`) according to the request environment. Do not create new root compartments, do not use legacy `ocipoc-app-dev-cmp` or `ocipoc-app-test-cmp` for new onboarding, and do not migrate or delete existing resources as part of this work.
 
 The approved orchestration model keeps stack states and ownership separate. Planning is a separate action from request merge; applying requires approval and must use the exact saved plan associated with the reviewed source commit. Failed or partial onboarding must not trigger automatic destructive rollback.
+
+
+## 2026-12-18 checkpoint — application compartment planning
+
+The first provisioning slice has been implemented and its plan workflow has completed successfully. This is a plan-generation milestone only; no OCI application compartment has been created.
+
+Implemented in this slice:
+
+- Dedicated stacks/16-application-compartments OpenTofu stack with its own request-specific remote state.
+- Request input generator that revalidates the merged onboarding manifest and maps the application to one of the four trusted environment root compartment IDs exported from Stack 15.
+- Immutable request identity check before planning; request IDs use GH-<issue-number> and are not reusable for another application.
+- Plan-only GitHub Actions workflow at .github/workflows/application-compartment-plan.yml, supporting automatic manifest-merge detection and manual retry by request ID.
+- Saved plan, readable plan output, request/source metadata and lockfile uploaded as a workflow artifact.
+- Python CI dependencies pinned to PyYAML 6.0.2 and jsonschema 4.23.0.
+
+Verification evidence — 2026-12-18:
+
+- Workflow run 50248538359, job 154978021873, completed successfully on main at commit b474c911ea8945986af8fca265c77328495950aa.
+- Request: GH-6; application: onboarding-smoke-test-2; target child compartment: onboarding-smoke-test-2-dev-cmp; parent environment: dev-cmp.
+- OpenTofu plan: 1 to add, 0 to change, 0 to destroy.
+- Artifact: application-compartment-plan-50248538359 (artifact ID 17203869061); includes the saved plan, plan text, metadata and lockfile. The artifact is temporary and expires 2026-12-19 07:30:51 UTC.
+- The run completed request resolution, dependency installation, Stack 15 remote-state initialization and trusted compartment ID export, Stack 16 generation/format/validation, request-specific backend initialization, immutable identity check, plan generation, metadata generation and artifact upload.
+
+Remaining before any application compartment is provisioned:
+
+- Implement and verify the separate reviewer-approved apply workflow.
+- Configure and test the protected GitHub Environment and required reviewers.
+- Verify plan artifact provenance, source SHA, request identity, freshness and artifact availability at apply time; apply only the exact saved plan.
+- Execute a controlled apply only after the apply workflow and approval controls have been reviewed and explicitly approved.
+
+Do not interpret a successful plan as an applied OCI change. The current checkpoint does not establish that the application compartment exists in OCI.
