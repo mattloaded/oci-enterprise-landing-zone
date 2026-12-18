@@ -440,6 +440,65 @@ jobs:
             -lockfile=readonly \
             -backend-config="key=${EXPECTED_BACKEND_KEY}"
 
+
+      - name: Final plan freshness check immediately before apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$PLAN_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "Invalid plan run ID."
+            exit 1
+          fi
+
+          if [[ ! "$EXPECTED_REQUEST_ID" =~ ^GH-[0-9]+$ ]]; then
+            echo "Invalid expected request ID."
+            exit 1
+          fi
+
+          EXPECTED_KEY="landing-zone/16-application-compartments/${EXPECTED_REQUEST_ID,,}/terraform.tfstate"
+
+          if [[ "$EXPECTED_BACKEND_KEY" != "$EXPECTED_KEY" ]]; then
+            echo "Expected backend key does not match request ID."
+            exit 1
+          fi
+
+          RUN_JSON=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${PLAN_RUN_ID}")
+
+          STATUS=$(jq -r '.status' <<< "$RUN_JSON")
+          CONCLUSION=$(jq -r '.conclusion' <<< "$RUN_JSON")
+          BRANCH=$(jq -r '.head_branch' <<< "$RUN_JSON")
+          EVENT=$(jq -r '.event' <<< "$RUN_JSON")
+          WORKFLOW_PATH=$(jq -r '.path' <<< "$RUN_JSON")
+          HEAD_SHA=$(jq -r '.head_sha' <<< "$RUN_JSON")
+
+          if [[ "$STATUS" != "completed" ||
+                "$CONCLUSION" != "success" ||
+                "$BRANCH" != "main" ||
+                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
+                "$WORKFLOW_PATH" != ".github/workflows/application-compartment-plan.yml" ||
+                "$HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "The original plan run or its source identity is no longer valid."
+            exit 1
+          fi
+
+          MAIN_SHA=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" \
+            --jq '.object.sha')
+
+          if [[ "$MAIN_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "main has advanced. Refusing to apply a stale plan."
+            exit 1
+          fi
+
+          echo "Final freshness and request-state identity checks passed."
+          echo "Plan run: ${PLAN_RUN_ID}"
+          echo "Source SHA: ${EXPECTED_HEAD_SHA}"
+          echo "Request: ${EXPECTED_REQUEST_ID}"
+          echo "State key: ${EXPECTED_BACKEND_KEY}"
+
       - name: Apply exact reviewed Application Compartment plan
         working-directory: stacks/16-application-compartments
         env:
