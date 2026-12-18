@@ -351,3 +351,16 @@ This is an intake milestone only. It does not provision OCI resources.
 - Production requester authorization and Prod-specific approval policy must be implemented and tested before production use.
 
 **Document status:** Intake architecture implemented; provisioning architecture approved as the next direction but not yet implemented.
+
+
+## 13. Implementation checkpoint — 2026-12-18: application compartment plan
+
+The application-compartment planning stage is now implemented and has passed a real GitHub Actions run. Run 50248538359 (job 154978021873) completed successfully on main at commit b474c911ea8945986af8fca265c77328495950aa.
+
+The workflow uses the validated merged manifest and trusted environment compartment IDs exported from Stack 15. It generates request-specific Stack 16 inputs, initializes a separate backend state key for the request, verifies immutable request identity, generates a saved plan and uploads the plan plus readable output, metadata and lockfile.
+
+For GH-6 (onboarding-smoke-test-2), the plan targets onboarding-smoke-test-2-dev-cmp under dev-cmp and reports 1 to add, 0 to change, 0 to destroy. Artifact application-compartment-plan-50248538359 (ID 17203869061) expires 2026-12-19 07:30:51 UTC.
+
+The workflow's CI dependency installation now pins PyYAML 6.0.2 and jsonschema 4.23.0. All plan workflow steps completed, including artifact upload.
+
+**Deployment status:** plan generated successfully; no apply was run and no OCI application compartment was created by this workflow. The approval-gated apply workflow and its protected-environment, reviewer, provenance and stale-plan controls remain to be implemented and verified.
