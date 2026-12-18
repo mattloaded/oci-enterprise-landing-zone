@@ -1,0 +1,460 @@
+name: OCI Application Compartment - Apply Approved Plan
+
+on:
+  workflow_dispatch:
+    inputs:
+      plan_run_id:
+        description: "GitHub Actions run ID of the successful Application Compartment plan"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: oci-application-compartment-approved-apply
+  cancel-in-progress: false
+
+jobs:
+  validate-plan:
+    name: Validate and Display Reviewed Application Compartment Plan
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+
+    outputs:
+      head_sha: ${{ steps.source.outputs.head_sha }}
+      request_id: ${{ steps.metadata.outputs.request_id }}
+      backend_key: ${{ steps.metadata.outputs.backend_key }}
+
+    steps:
+      - name: Validate source plan run
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Please run this workflow from main."
+            exit 1
+          fi
+
+          if [[ ! "$PLAN_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "Invalid plan run ID."
+            exit 1
+          fi
+
+          RUN_JSON=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${PLAN_RUN_ID}")
+
+          STATUS=$(jq -r '.status' <<< "$RUN_JSON")
+          CONCLUSION=$(jq -r '.conclusion' <<< "$RUN_JSON")
+          BRANCH=$(jq -r '.head_branch' <<< "$RUN_JSON")
+          EVENT=$(jq -r '.event' <<< "$RUN_JSON")
+          WORKFLOW_PATH=$(jq -r '.path' <<< "$RUN_JSON")
+          HEAD_SHA=$(jq -r '.head_sha' <<< "$RUN_JSON")
+
+          if [[ "$STATUS" != "completed" ||
+                "$CONCLUSION" != "success" ||
+                "$BRANCH" != "main" ||
+                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
+                "$WORKFLOW_PATH" != ".github/workflows/application-compartment-plan.yml" ]]; then
+            echo "Not a successful Application Compartment plan run on main."
+            exit 1
+          fi
+
+          MAIN_SHA=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" \
+            --jq '.object.sha')
+
+          if [[ "$HEAD_SHA" != "$MAIN_SHA" ]]; then
+            echo "The plan is stale. Generate a fresh Application Compartment plan."
+            exit 1
+          fi
+
+          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+          echo "Validated plan run: $PLAN_RUN_ID"
+          echo "Source commit: $HEAD_SHA"
+
+      - name: Checkout exact plan source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.head_sha }}
+
+      - name: Download reviewed Application Compartment plan
+        uses: actions/download-artifact@v4
+        with:
+          name: application-compartment-plan-${{ inputs.plan_run_id }}
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+          path: stacks/16-application-compartments
+
+      - name: Verify plan artifact and request metadata
+        id: metadata
+        working-directory: stacks/16-application-compartments
+        env:
+          EXPECTED_HEAD_SHA: ${{ steps.source.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+
+          test -s application-compartment.tfplan
+          test -s application-compartment-plan.txt
+          test -s application-compartment-plan-metadata.json
+          test -s .terraform.lock.hcl
+
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          import yaml
+
+          metadata = json.loads(
+              Path("application-compartment-plan-metadata.json").read_text(
+                  encoding="utf-8"
+              )
+          )
+
+          required = {
+              "request_id",
+              "application_name",
+              "compartment_name",
+              "environment",
+              "source_sha",
+              "plan_run_id",
+              "backend_key",
+          }
+
+          if not required.issubset(metadata):
+              raise SystemExit("Plan metadata is missing required fields.")
+
+          request_id = metadata["request_id"]
+
+          if not isinstance(request_id, str) or not re.fullmatch(
+              r"GH-[0-9]+", request_id
+          ):
+              raise SystemExit("Invalid request ID in plan metadata.")
+
+          expected_sha = os.environ["EXPECTED_HEAD_SHA"]
+          plan_run_id = os.environ["PLAN_RUN_ID"]
+          expected_key = (
+              f"landing-zone/16-application-compartments/"
+              f"{request_id.lower()}/terraform.tfstate"
+          )
+
+          if metadata["source_sha"] != expected_sha:
+              raise SystemExit("Plan metadata source SHA does not match the plan run.")
+
+          if metadata["plan_run_id"] != plan_run_id:
+              raise SystemExit("Plan metadata run ID does not match the requested run.")
+
+          if metadata["backend_key"] != expected_key:
+              raise SystemExit("Plan metadata has an unexpected backend state key.")
+
+          request_file = subprocess.check_output(
+              [
+                  "python",
+                  "../../scripts/onboarding/resolve_application_request.py",
+                  "--request-id",
+                  request_id,
+              ],
+              text=True,
+          ).strip()
+
+          request = yaml.safe_load(Path(request_file).read_text(encoding="utf-8"))
+
+          if request.get("metadata", {}).get("request_id") != request_id:
+              raise SystemExit("Manifest request ID does not match plan metadata.")
+
+          applications = (
+              request.get("spec", {})
+              .get("networking", {})
+              .get("applications", [])
+          )
+
+          if len(applications) != 1:
+              raise SystemExit("Manifest must contain exactly one application.")
+
+          application = applications[0]
+
+          comparisons = {
+              "application_name": application.get("name"),
+              "compartment_name": application.get("compartment_name"),
+              "environment": application.get("environment"),
+          }
+
+          for field, expected in comparisons.items():
+              if metadata[field] != expected:
+                  raise SystemExit(
+                      f"Plan metadata field {field!r} does not match the manifest."
+                  )
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"request_id={request_id}\n")
+              output.write(f"backend_key={expected_key}\n")
+
+          print("Plan artifact and request metadata verification passed.")
+          print(f"Request: {request_id}")
+          print(f"Application: {metadata['application_name']}")
+          print(f"Compartment: {metadata['compartment_name']}")
+          print(f"Environment: {metadata['environment']}")
+          print(f"Backend key: {expected_key}")
+          PY
+
+      - name: Display reviewed plan
+        working-directory: stacks/16-application-compartments
+        run: |
+          set -euo pipefail
+
+          echo "=============================================="
+          echo "REVIEWED APPLICATION COMPARTMENT PLAN"
+          echo "=============================================="
+
+          cat application-compartment-plan.txt
+
+          echo "=============================================="
+          echo "Plan verification passed."
+          echo "No OCI changes have been made."
+          echo "=============================================="
+
+  apply:
+    name: Apply Reviewed Application Compartment Plan
+    needs: validate-plan
+    runs-on: ubuntu-latest
+
+    environment:
+      name: application-compartment-apply
+      url: https://github.com/${{ github.repository }}/actions/runs/${{ inputs.plan_run_id }}
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+      EXPECTED_HEAD_SHA: ${{ needs.validate-plan.outputs.head_sha }}
+      EXPECTED_REQUEST_ID: ${{ needs.validate-plan.outputs.request_id }}
+      EXPECTED_BACKEND_KEY: ${{ needs.validate-plan.outputs.backend_key }}
+
+    steps:
+      - name: Revalidate plan freshness before apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          RUN_JSON=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${PLAN_RUN_ID}")
+
+          STATUS=$(jq -r '.status' <<< "$RUN_JSON")
+          CONCLUSION=$(jq -r '.conclusion' <<< "$RUN_JSON")
+          BRANCH=$(jq -r '.head_branch' <<< "$RUN_JSON")
+          EVENT=$(jq -r '.event' <<< "$RUN_JSON")
+          WORKFLOW_PATH=$(jq -r '.path' <<< "$RUN_JSON")
+          HEAD_SHA=$(jq -r '.head_sha' <<< "$RUN_JSON")
+
+          if [[ "$STATUS" != "completed" ||
+                "$CONCLUSION" != "success" ||
+                "$BRANCH" != "main" ||
+                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
+                "$WORKFLOW_PATH" != ".github/workflows/application-compartment-plan.yml" ||
+                "$HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "The original Application Compartment plan is no longer valid."
+            exit 1
+          fi
+
+          MAIN_SHA=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" \
+            --jq '.object.sha')
+
+          if [[ "$HEAD_SHA" != "$MAIN_SHA" ]]; then
+            echo "main has advanced. Generate a fresh plan before applying."
+            exit 1
+          fi
+
+          echo "Plan source and main branch are still aligned."
+
+      - name: Checkout exact plan source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-plan.outputs.head_sha }}
+
+      - name: Install Python and onboarding dependency
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Download exact reviewed plan
+        uses: actions/download-artifact@v4
+        with:
+          name: application-compartment-plan-${{ inputs.plan_run_id }}
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+          path: stacks/16-application-compartments
+
+      - name: Reverify saved plan and request metadata
+        working-directory: stacks/16-application-compartments
+        run: |
+          set -euo pipefail
+
+          test -s application-compartment.tfplan
+          test -s application-compartment-plan.txt
+          test -s application-compartment-plan-metadata.json
+          test -s .terraform.lock.hcl
+
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          import yaml
+
+          metadata = json.loads(
+              Path("application-compartment-plan-metadata.json").read_text(
+                  encoding="utf-8"
+              )
+          )
+
+          request_id = metadata.get("request_id")
+          expected_key = (
+              f"landing-zone/16-application-compartments/"
+              f"{request_id.lower()}/terraform.tfstate"
+              if isinstance(request_id, str)
+              else ""
+          )
+
+          if not isinstance(request_id, str) or not re.fullmatch(
+              r"GH-[0-9]+", request_id
+          ):
+              raise SystemExit("Invalid request ID in plan metadata.")
+
+          if (
+              metadata.get("plan_run_id") != os.environ["PLAN_RUN_ID"]
+              or metadata.get("source_sha") != os.environ["EXPECTED_HEAD_SHA"]
+              or request_id != os.environ["EXPECTED_REQUEST_ID"]
+              or metadata.get("backend_key") != expected_key
+              or expected_key != os.environ["EXPECTED_BACKEND_KEY"]
+          ):
+              raise SystemExit("Saved plan metadata no longer matches the validated plan.")
+
+          request_file = subprocess.check_output(
+              [
+                  "python",
+                  "../../scripts/onboarding/resolve_application_request.py",
+                  "--request-id",
+                  request_id,
+              ],
+              text=True,
+          ).strip()
+
+          request = yaml.safe_load(Path(request_file).read_text(encoding="utf-8"))
+
+          if request.get("metadata", {}).get("request_id") != request_id:
+              raise SystemExit("Manifest request ID does not match plan metadata.")
+
+          applications = (
+              request.get("spec", {})
+              .get("networking", {})
+              .get("applications", [])
+          )
+
+          if len(applications) != 1:
+              raise SystemExit("Manifest must contain exactly one application.")
+
+          application = applications[0]
+
+          if (
+              metadata.get("application_name") != application.get("name")
+              or metadata.get("compartment_name") != application.get("compartment_name")
+              or metadata.get("environment") != application.get("environment")
+          ):
+              raise SystemExit("Saved plan metadata does not match the onboarding manifest.")
+
+          print("Saved plan and manifest identity reverified.")
+          print(f"Request: {request_id}")
+          print(f"State key: {expected_key}")
+          PY
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" \
+            > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Initialize request-specific remote state
+        working-directory: stacks/16-application-compartments
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_DEFAULT_REGION: ap-mumbai-1
+        run: |
+          set -euo pipefail
+
+          tofu init \
+            -reconfigure \
+            -input=false \
+            -lockfile=readonly \
+            -backend-config="key=${EXPECTED_BACKEND_KEY}"
+
+      - name: Apply exact reviewed Application Compartment plan
+        working-directory: stacks/16-application-compartments
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_DEFAULT_REGION: ap-mumbai-1
+        run: |
+          set -euo pipefail
+
+          echo "Applying the saved plan from run ${PLAN_RUN_ID}."
+          echo "Request: ${EXPECTED_REQUEST_ID}"
+          echo "State key: ${EXPECTED_BACKEND_KEY}"
+
+          tofu apply \
+            -input=false \
+            -lock-timeout=5m \
+            application-compartment.tfplan
