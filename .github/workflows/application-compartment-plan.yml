@@ -53,7 +53,9 @@ jobs:
       - name: Install onboarding dependencies
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          python -m pip install --disable-pip-version-check \
+            PyYAML==6.0.2 \
+            jsonschema==4.23.0
 
       - name: Install OpenTofu
         uses: opentofu/setup-opentofu@v1
