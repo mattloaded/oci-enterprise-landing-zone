@@ -259,3 +259,30 @@ The next stage will introduce an explicit plan/review/apply lifecycle:
 The first implementation scope is the application compartment factory only. Application networking, IAM and governance remain separate stacks with independent state and resource ownership. The application child compartment must be placed beneath the environment root selected by the request; the four root compartments are existing tenancy resources and are not to be recreated by onboarding.
 
 No provisioning workflow has been implemented as of this checkpoint. The current intake flow must remain non-provisioning.
+
+
+## 13. Implementation checkpoint — 2026-12-18: application compartment planning
+
+The first provisioning slice is implemented and verified through GitHub Actions. The separate stacks/16-application-compartments stack creates application child compartments beneath existing environment roots; it does not create or modify the four environment roots.
+
+The plan workflow is .github/workflows/application-compartment-plan.yml. It resolves a merged request manifest, validates it, obtains trusted root compartment IDs from Stack 15 remote state, generates Stack 16 inputs, initializes a request-specific backend and verifies immutable request identity before producing a saved plan. State keys follow landing-zone/16-application-compartments/<request-id-lowercase>/terraform.tfstate.
+
+Successful verification on 2026-12-18:
+
+- Run 50248538359; job 154978021873; main commit b474c911ea8945986af8fca265c77328495950aa.
+- Request GH-6 resolved to application onboarding-smoke-test-2 and child compartment onboarding-smoke-test-2-dev-cmp beneath dev-cmp.
+- Plan result: 1 to add, 0 to change, 0 to destroy.
+- Artifact application-compartment-plan-50248538359 (ID 17203869061) contains the saved binary plan, readable plan, metadata and .terraform.lock.hcl; it expires 2026-12-19 07:30:51 UTC.
+- The CI dependency failure was fixed by installing pinned PyYAML 6.0.2 and jsonschema 4.23.0.
+
+This run generated and uploaded a plan only. It did not apply the plan and did not create an OCI compartment. A successful plan is not proof of resource deployment.
+
+### Remaining implementation sequence
+
+1. Implement the separate approval-gated application compartment apply workflow.
+2. Configure and verify the protected GitHub Environment and required reviewers.
+3. Verify exact artifact/run/source SHA/request identity, freshness and availability; apply only the reviewed saved plan.
+4. Review and explicitly approve a controlled apply test.
+5. After compartment outputs and ownership are verified, proceed to application networking as a separate stack.
+
+The earlier 2026-12-17 intake checkpoint remains valid; this section supersedes its statement that the compartment factory and plan workflow had not yet been implemented.
