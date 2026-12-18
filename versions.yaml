@@ -46,10 +46,12 @@ security:
 state:
   backend:
     preferred: oci_object_storage
-    implementation_status: pending_validation
+    implementation_status: implemented_for_poc
     notes: >
-      Validate OpenTofu backend compatibility, locking, state isolation,
-      authentication and recovery before production adoption.
+      OCI Object Storage remote state is in use by the independently managed
+      POC stacks. The state bucket currently has versioning disabled; validate
+      recovery procedures, locking behavior, access controls and authentication
+      before production adoption.
 
 environments:
   - poc
