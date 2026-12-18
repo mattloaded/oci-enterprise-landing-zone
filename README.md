@@ -1,78 +1,113 @@
 # OCI Enterprise Landing Zone
 
-## Objective
+## Purpose
 
-Build a standardized OCI Enterprise Landing Zone using Oracle Core Landing Zone as the foundation, OpenTofu for Infrastructure as Code, GitHub Actions for CI/CD, and OCI-native governance and security services.
+A proof-of-concept OCI landing zone implemented with Oracle Core Landing Zone, OpenTofu, GitHub Actions, and OCI-native identity and governance controls. The repository is configuration-driven and uses independently managed OpenTofu state for infrastructure domains.
 
-## Architecture
+## Technology baseline
 
-- Platform Landing Zone
-- Application Landing Zone
-- Centralized IAM
-- Policy as Code
-- OpenTofu Infrastructure as Code
-- GitHub Actions CI/CD
-- OCI Governance and Security
-- Isolated hub-and-spoke networking
+- Oracle Cloud Infrastructure (OCI)
+- OpenTofu 1.13.11
+- OCI provider 9.15.0
+- Oracle Core Landing Zone module, pinned to `v1.6.1-poc.2`
+- GitHub Actions with protected deployment environments
+- Python-based onboarding validation and tests
 
-## Technology stack
+See [`versions.yaml`](versions.yaml) for the dependency manifest.
 
-- Oracle Cloud Infrastructure
-- OpenTofu (tested: 1.13.11)
-- Oracle OCI provider (9.15.0 used in the compatibility test lockfile)
-- Oracle Core Landing Zone v1.6.1
-- GitHub Actions
-- Checkov
-- OPA / Rego
+## Current implementation
 
-## OpenTofu compatibility status
+The POC includes:
 
-The Oracle Core Landing Zone v1.6.1 root configuration has successfully completed:
+- Environment root compartments: `poc-cmp`, `dev-cmp`, `nonprod-cmp`, and `prod-cmp`.
+- A request-driven application compartment factory that creates an application child compartment beneath the selected environment root.
+- A GitHub Issue Form intake, request generation, validation, pull-request review, saved-plan workflow, protected-environment approval, and exact-plan apply workflow.
+- Separate governance, platform IAM, application IAM, and application IAM policy stacks.
+- Existing Core Landing Zone and network resources managed from `stacks/10-core`.
 
-- `tofu init -backend=false -lockfile=readonly`
-- `tofu validate`
+### Verified onboarding milestone
 
-The test used a clean temporary copy of the upstream source and OpenTofu 1.13.11. Backend initialization, remote state, CI authentication, resource planning against a tenancy, and deployment have not yet been validated by this test.
+The first application compartment was provisioned through the end-to-end onboarding workflow:
 
-The OCI provider version shown above was present in the local lockfile copied into the test directory. It is recorded as the tested version, not asserted as a lockfile pin published in the upstream v1.6.1 tag.
+- Request: GitHub issue #6 (`onboarding-smoke-test-2`)
+- Environment/root: Dev / `dev-cmp`
+- Created compartment: `onboarding-smoke-test-2-dev-cmp`
+- Plan run: [50312799713](https://github.com/mattloaded/oci-enterprise-landing-zone/actions/runs/50312799713)
+- Approved apply run: [50313141181](https://github.com/mattloaded/oci-enterprise-landing-zone/actions/runs/50313141181)
+- Apply result: 1 added, 0 changed, 0 destroyed
+- The compartment was independently verified in OCI beneath `dev-cmp`.
 
-## Deployment structure
+This verifies the application-compartment onboarding path. It does not mean that all landing-zone services or the end-to-end networking, IAM, and governance lifecycle are fully automated.
 
-- Platform Foundation
-- Platform IAM
-- Application IAM
-- Platform Networking
-- Governance
+## Repository layout
 
-## Security principles
+| Path | Responsibility |
+|---|---|
+| `.github/ISSUE_TEMPLATE/` | Application onboarding intake |
+| `.github/workflows/` | Validation, plan, approval, and apply workflows |
+| `config/onboarding/` | Landing Zone configuration and request manifests |
+| `schemas/` | Versioned request schema |
+| `scripts/` | Request generation, validation, and workflow helpers |
+| `modules/` | Reusable OpenTofu modules |
+| `stacks/` | Independently state-managed infrastructure stacks |
+| `tests/onboarding/` | Positive, negative, and unit tests |
+| `docs/` | Architecture, ADRs, operational guides, and implementation tracking |
 
-- Least privilege
-- Separation of duties
-- Remote state isolated by stack and environment
-- Controlled deployments with reviewed plans
-- Security scanning and policy validation
-- Auditable infrastructure changes
-- No credentials, private keys, or state files committed to Git
+## OpenTofu stack boundaries
 
-## Project status
+The current remote state boundaries are intentionally separate:
 
-This repository is a proof of concept. The compartment foundation, Hub-and-Spoke networking components, Platform IAM, Application IAM, seven application IAM policies, governance defined-tag namespace and six tag definitions, and initial shape-specific Compute quota policy have been deployed through their respective workflows.
+- `00-bootstrap`
+- `10-core`
+- `15-compartments`
+- `16-application-compartments` (one state per onboarding request)
+- `20-governance`
+- `60-iam`
+- `65-app-iam`
+- `66-iam-policies`
 
-The onboarding request contract and validation module is now implemented and locally verified:
-- Versioned YAML request: `config/onboarding/poc-landing-zone.yaml`
-- JSON Schema: `schemas/landing-zone-request.schema.json`
-- Semantic validator: `scripts/validate_landing_zone_request.py`
-- Positive and negative test suite: `tests/onboarding/`
-- Latest local result: 14 onboarding tests passed; standalone request validation passed.
-- GitHub Actions validation workflow: `.github/workflows/onboarding-validation.yml`
+Do not combine, delete, or recreate these state objects as part of repository cleanup. Any change in resource ownership requires an explicit state migration and reviewed plan.
 
-The contract enforces the four fixed tenancy-root environment compartments (`poc-cmp`, `dev-cmp`, `nonprod-cmp`, `prod-cmp`), one application child-compartment level, environment-to-parent mapping, unique application/compartment assignments, CIDR containment and overlap checks, and approved quota references. The onboarding contract is validation-only at this stage; it does not provision OCI resources.
+## Networking status
 
-Self-service intake is the next module: the agreed direction is a GitHub Issue Form that produces a request YAML, opens a pull request, runs validation, and then follows platform review and approved plan/apply controls. The form, request generator, production approval guard and end-to-end provisioning orchestration are not implemented yet.
+The current hub, DRG, NVA, and application VCN implementation is still coupled to `stacks/10-core`. It reflects an earlier POC topology and is not the final reusable network architecture. Network design is under review before further application network onboarding.
 
-Governance deployment evidence:
-- Defined tags: GitHub Actions run `48491217435`.
-- Compute quota policy: GitHub Actions run `48512915717`.
-- Cloud Guard assessment is the next governance activity; Cloud Guard enablement is not claimed as complete.
+Treat the current deployed network and its state as live infrastructure: repository cleanup does not authorize OCI resource deletion or replacement.
 
-A successful OpenTofu initialization, validation or plan is not itself a deployment. Infrastructure changes require a separately reviewed plan and explicit approval.
+## Security and deployment controls
+
+- Keep credentials, private keys, state files, and generated diagnostic output out of Git.
+- Use least-privilege OCI identities and protected GitHub Environments.
+- Separate planning from applying.
+- Apply only the exact saved plan that received approval.
+- Review destructive changes and resource ownership before execution.
+- Keep environment and application IAM policies scoped to their intended compartments.
+
+## Development checks
+
+Run the onboarding tests from the repository root:
+
+```powershell
+python -m unittest discover -s tests\onboarding -p "test_*.py" -v
+```
+
+Validate the sample request:
+
+```powershell
+python scripts\validate_landing_zone_request.py config\onboarding\poc-landing-zone.yaml
+```
+
+Format and validate the relevant OpenTofu stack before proposing infrastructure changes. Do not apply a plan solely because validation succeeds.
+
+## Before organization transfer
+
+The repository and OCI tenancy must be prepared separately. Before transfer, review:
+
+- GitHub Actions secrets, variables, protected environments, reviewers, branch rules, and workflow permissions.
+- Personal account references in `CODEOWNERS` and documentation.
+- User-specific membership inputs and SSH public-key configuration.
+- Repository history for previously committed generated diagnostics or sensitive metadata.
+- OCI state bucket recovery/versioning and access controls.
+- OCI authentication and policy scope for the new organization-owned repository.
+
+Repository cleanup does not modify OCI resources, remote state, GitHub environment protection, or repository secrets.
