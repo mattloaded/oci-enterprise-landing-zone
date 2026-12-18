@@ -295,3 +295,14 @@ The next work item is the application compartment factory, not direct end-to-end
 - Do not perform automatic destructive rollback after partial deployment; recovery must be explicit and reviewed.
 
 Production requester authorization, Prod-specific approval policy and the exact GitHub Environment reviewer configuration remain to be designed and tested before production use.
+
+
+## 2026-12-18 checkpoint — application compartment plan pipeline
+
+The dedicated application compartment stack and plan-only workflow are now implemented. The successful verification run is 50248538359 (job 154978021873) on main, commit b474c911ea8945986af8fca265c77328495950aa.
+
+For request GH-6, the workflow generated a saved plan for onboarding-smoke-test-2-dev-cmp under dev-cmp. The plan reports 1 create, 0 updates and 0 destroys. The artifact application-compartment-plan-50248538359 contains the binary plan, human-readable plan, metadata and lockfile. It expires after one day (2026-12-19 07:30:51 UTC).
+
+The workflow successfully resolved the manifest, revalidated/generated inputs, exported trusted Stack 15 environment compartment IDs, initialized the request-specific Stack 16 backend, checked immutable request identity, generated the saved plan and uploaded the artifact. The missing CI dependency was corrected by pinning jsonschema 4.23.0 alongside PyYAML 6.0.2.
+
+**Important:** This is plan-only evidence. No OCI application compartment was created. The approval-gated apply workflow, protected-environment reviewer configuration and exact-plan provenance/freshness checks remain outstanding. The next backlog item is to implement and test those controls before considering an apply.
