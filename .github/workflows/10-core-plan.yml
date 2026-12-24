@@ -97,6 +97,12 @@ jobs:
         with:
           tofu_version: "1.13.11"
 
+      - name: Configure runner temporary paths
+        run: |
+          set -euo pipefail
+          echo "TF_VAR_private_key_path=$RUNNER_TEMP/oci_api_key.pem" >> "$GITHUB_ENV"
+          echo "TF_VAR_nva_ssh_public_key=$RUNNER_TEMP/oci-core/oci_key.pub" >> "$GITHUB_ENV"
+
       - name: Validate required repository variables
         env:
           OCI_REGION: ${{ vars.OCI_REGION }}
