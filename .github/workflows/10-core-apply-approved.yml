@@ -130,4 +130,157 @@ jobs:
 
     env:
       PLAN_RUN_ID: ${{ inputs.plan_run_id }}
-      EXPECTED_HEAD_SHA: ${{ needs.validate-plan
+      EXPECTED_HEAD_SHA: ${{ needs.validate-plan.outputs.head_sha }}
+
+    steps:
+      - name: Revalidate plan freshness before apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          RUN_JSON=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${PLAN_RUN_ID}")
+
+          STATUS=$(jq -r '.status' <<< "$RUN_JSON")
+          CONCLUSION=$(jq -r '.conclusion' <<< "$RUN_JSON")
+          BRANCH=$(jq -r '.head_branch' <<< "$RUN_JSON")
+          EVENT=$(jq -r '.event' <<< "$RUN_JSON")
+          WORKFLOW_PATH=$(jq -r '.path' <<< "$RUN_JSON")
+          HEAD_SHA=$(jq -r '.head_sha' <<< "$RUN_JSON")
+
+          if [[ "$STATUS" != "completed" ||
+                "$CONCLUSION" != "success" ||
+                "$BRANCH" != "main" ||
+                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
+                "$WORKFLOW_PATH" != ".github/workflows/10-core-plan.yml" ||
+                "$HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "The original 10-core plan is no longer valid."
+            exit 1
+          fi
+
+          MAIN_SHA=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" \
+            --jq '.object.sha')
+
+          if [[ "$HEAD_SHA" != "$MAIN_SHA" ]]; then
+            echo "main has advanced. Generate a fresh plan."
+            exit 1
+          fi
+
+          echo "Plan source and main branch are still aligned."
+
+      - name: Checkout exact plan source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-plan.outputs.head_sha }}
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.13.11"
+
+      - name: Download exact reviewed plan
+        uses: actions/download-artifact@v4
+        with:
+          name: 10-core-plan-${{ inputs.plan_run_id }}
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+          path: stacks/10-core
+
+      - name: Verify reviewed plan files
+        working-directory: stacks/10-core
+        run: |
+          set -euo pipefail
+
+          test -s 10-core.tfplan
+          test -s 10-core-plan.txt
+          test -s .terraform.lock.hcl
+
+          echo "Applying saved plan from run ${PLAN_RUN_ID}."
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          test -n "$OCI_TENANCY_OCID"
+          test -n "$OCI_USER_OCID"
+          test -n "$OCI_FINGERPRINT"
+          test -n "$OCI_REGION"
+          test -n "$OCI_API_PRIVATE_KEY"
+
+          mkdir -p "$HOME/.oci" "$RUNNER_TEMP"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$RUNNER_TEMP/oci_api_key.pem"
+          chmod 600 "$RUNNER_TEMP/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$RUNNER_TEMP/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Configure runner temporary paths
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/oci-core"
+          echo "TF_VAR_private_key_path=$RUNNER_TEMP/oci_api_key.pem" >> "$GITHUB_ENV"
+          echo "TF_VAR_nva_ssh_public_key=$RUNNER_TEMP/oci-core/oci_key.pub" >> "$GITHUB_ENV"
+
+      - name: Prepare NVA SSH public key
+        env:
+          NVA_SSH_PUBLIC_KEY: ${{ secrets.NVA_SSH_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$NVA_SSH_PUBLIC_KEY"
+
+          mkdir -p "$RUNNER_TEMP/oci-core"
+          printf '%s\n' "$NVA_SSH_PUBLIC_KEY" > "$RUNNER_TEMP/oci-core/oci_key.pub"
+          chmod 644 "$RUNNER_TEMP/oci-core/oci_key.pub"
+          ssh-keygen -l -f "$RUNNER_TEMP/oci-core/oci_key.pub" >/dev/null
+
+          echo "NVA SSH public key prepared and validated."
+
+      - name: Initialize existing remote state
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_DEFAULT_REGION: ${{ secrets.OCI_REGION }}
+        working-directory: stacks/10-core
+        run: tofu init -input=false -lockfile=readonly
+
+      - name: Apply exact reviewed Core Landing Zone plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_DEFAULT_REGION: ${{ secrets.OCI_REGION }}
+          TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+          TF_VAR_user_ocid: ${{ secrets.OCI_USER_OCID }}
+          TF_VAR_fingerprint: ${{ secrets.OCI_FINGERPRINT }}
+          TF_VAR_region: ${{ secrets.OCI_REGION }}
+          TF_VAR_network_admin_email_endpoints: ${{ secrets.NETWORK_ADMIN_EMAIL_ENDPOINTS }}
+          TF_VAR_security_admin_email_endpoints: ${{ secrets.SECURITY_ADMIN_EMAIL_ENDPOINTS }}
+        working-directory: stacks/10-core
+        run: |
+          set -euo pipefail
+
+          tofu apply \
+            -input=false \
+            -lock-timeout=5m \
+            10-core.tfplan
+
+          echo "Core Landing Zone apply completed successfully."
