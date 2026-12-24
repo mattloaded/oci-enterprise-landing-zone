@@ -78,16 +78,16 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
       AWS_EC2_METADATA_DISABLED: "true"
-      AWS_DEFAULT_REGION: ${{ vars.OCI_REGION }}
+      AWS_DEFAULT_REGION: ${{ secrets.OCI_REGION }}
       TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
       TF_VAR_user_ocid: ${{ secrets.OCI_USER_OCID }}
       TF_VAR_fingerprint: ${{ secrets.OCI_FINGERPRINT }}
-      TF_VAR_private_key_path: ${{ runner.temp }}/oci_api_key.pem
-      TF_VAR_region: ${{ vars.OCI_REGION }}
-      TF_VAR_network_admin_email_endpoints: ${{ vars.NETWORK_ADMIN_EMAIL_ENDPOINTS }}
-      TF_VAR_security_admin_email_endpoints: ${{ vars.SECURITY_ADMIN_EMAIL_ENDPOINTS }}
-      TF_VAR_nva_ssh_public_key: ${{ runner.temp }}/oci-core/oci_key.pub
-
+      # TF_VAR_private_key_path:  $ runner.temp }}/oci_api_key.pem
+      TF_VAR_region: ${{ secrets.OCI_REGION }}
+      TF_VAR_network_admin_email_endpoints: ${{ secrets.NETWORK_ADMIN_EMAIL_ENDPOINTS }}
+      TF_VAR_security_admin_email_endpoints: ${{ secrets.SECURITY_ADMIN_EMAIL_ENDPOINTS }}
+      # TF_VAR_nva_ssh_public_key: ${ runner.temp }}/oci-core/oci_key.pub
+      TF_VAR_nva_ssh_public_key: ${{ secrets.NVA_SSH_PUBLIC_KEY }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -97,12 +97,18 @@ jobs:
         with:
           tofu_version: "1.13.11"
 
+      - name: Configure runner temporary paths
+        run: |
+          set -euo pipefail
+          echo "TF_VAR_private_key_path=$RUNNER_TEMP/oci_api_key.pem" >> "$GITHUB_ENV"
+          echo "TF_VAR_nva_ssh_public_key=$RUNNER_TEMP/oci-core/oci_key.pub" >> "$GITHUB_ENV"
+
       - name: Validate required repository variables
         env:
-          OCI_REGION: ${{ vars.OCI_REGION }}
-          NETWORK_ADMIN_EMAIL_ENDPOINTS: ${{ vars.NETWORK_ADMIN_EMAIL_ENDPOINTS }}
-          SECURITY_ADMIN_EMAIL_ENDPOINTS: ${{ vars.SECURITY_ADMIN_EMAIL_ENDPOINTS }}
-          NVA_SSH_PUBLIC_KEY: ${{ vars.NVA_SSH_PUBLIC_KEY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          NETWORK_ADMIN_EMAIL_ENDPOINTS: ${{ secrets.NETWORK_ADMIN_EMAIL_ENDPOINTS }}
+          SECURITY_ADMIN_EMAIL_ENDPOINTS: ${{ secrets.SECURITY_ADMIN_EMAIL_ENDPOINTS }}
+          NVA_SSH_PUBLIC_KEY: ${{ secrets.NVA_SSH_PUBLIC_KEY }}
         run: |
           set -euo pipefail
 
@@ -120,7 +126,7 @@ jobs:
 
       - name: Prepare NVA SSH public key
         env:
-          NVA_SSH_PUBLIC_KEY: ${{ vars.NVA_SSH_PUBLIC_KEY }}
+          NVA_SSH_PUBLIC_KEY: ${{ secrets.NVA_SSH_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/oci-core"
@@ -134,7 +140,7 @@ jobs:
           OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
           OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
           OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
-          OCI_REGION: ${{ vars.OCI_REGION }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
           OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
         run: |
           set -euo pipefail
