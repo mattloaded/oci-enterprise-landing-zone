@@ -1,5 +1,5 @@
 
-name: OCI IAM - Destroy Plan
+name: OCI IAM 66 - Destroy Plan
 
 on:
   workflow_dispatch:
