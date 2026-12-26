@@ -1,0 +1,283 @@
+name: OCI Compartments 15 - Destroy Apply Approved
+
+on:
+  workflow_dispatch:
+    inputs:
+      plan_run_id:
+        description: "Successful Stack 15 destroy-plan run ID"
+        required: true
+        type: string
+        default: "51915852602"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: oci-15-compartments-destroy-apply
+  cancel-in-progress: false
+
+jobs:
+  validate-plan:
+    name: Validate Compartments Destroy Plan
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+
+    outputs:
+      head_sha: ${{ steps.source.outputs.head_sha }}
+
+    steps:
+      - name: Validate source destroy-plan run
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Run this workflow from main only."
+            exit 1
+          fi
+
+          if [[ ! "$PLAN_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "Invalid plan run ID."
+            exit 1
+          fi
+
+          RUN_JSON=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${PLAN_RUN_ID}")
+
+          STATUS=$(jq -r '.status' <<< "$RUN_JSON")
+          CONCLUSION=$(jq -r '.conclusion' <<< "$RUN_JSON")
+          BRANCH=$(jq -r '.head_branch' <<< "$RUN_JSON")
+          EVENT=$(jq -r '.event' <<< "$RUN_JSON")
+          WORKFLOW_PATH=$(jq -r '.path' <<< "$RUN_JSON")
+          HEAD_SHA=$(jq -r '.head_sha' <<< "$RUN_JSON")
+
+          if [[ "$STATUS" != "completed" ||
+                "$CONCLUSION" != "success" ||
+                "$BRANCH" != "main" ||
+                "$EVENT" != "workflow_dispatch" ||
+                "$WORKFLOW_PATH" != ".github/workflows/15-compartments-destroy-plan.yml" ]]; then
+            echo "Source run is not a successful Stack 15 destroy-plan run."
+            exit 1
+          fi
+
+          if [[ "$PLAN_RUN_ID" != "51915852602" ]]; then
+            echo "This approved workflow is restricted to reviewed plan run 51915852602."
+            exit 1
+          fi
+
+          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+          echo "Validated source plan run: $PLAN_RUN_ID"
+          echo "Source commit: $HEAD_SHA"
+
+      - name: Checkout exact plan source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.head_sha }}
+
+      - name: Download exact Compartments destroy plan
+        uses: actions/download-artifact@v4
+        with:
+          name: 15-compartments-destroy-plan-${{ inputs.plan_run_id }}
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+          path: plan-artifact
+
+      - name: Verify saved plan files exist
+        run: |
+          set -euo pipefail
+
+          test -s plan-artifact/15-compartments-destroy.tfplan
+          test -s plan-artifact/15-compartments-destroy-plan.txt
+          test -s plan-artifact/.terraform.lock.hcl
+
+          echo "Reviewed plan artifact downloaded successfully."
+
+  apply:
+    name: Apply Reviewed Compartments Destroy Plan
+    needs: validate-plan
+    runs-on: ubuntu-latest
+
+    environment:
+      name: application-compartment-apply
+      url: https://github.com/${{ github.repository }}/actions/runs/51915852602
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: ap-mumbai-1
+
+    steps:
+      - name: Checkout exact plan source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-plan.outputs.head_sha }}
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.13.11"
+
+      - name: Download exact reviewed plan
+        uses: actions/download-artifact@v4
+        with:
+          name: 15-compartments-destroy-plan-${{ inputs.plan_run_id }}
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+          path: plan-artifact
+
+      - name: Restore saved plan and provider lock
+        run: |
+          set -euo pipefail
+
+          cp plan-artifact/15-compartments-destroy.tfplan \
+            stacks/15-compartments/
+
+          cp plan-artifact/.terraform.lock.hcl \
+            stacks/15-compartments/
+
+          test -s stacks/15-compartments/15-compartments-destroy.tfplan
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" \
+            > "$RUNNER_TEMP/oci_api_key.pem"
+          chmod 600 "$RUNNER_TEMP/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=ap-mumbai-1
+          key_file=$RUNNER_TEMP/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Initialize existing Compartments remote state
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          tofu init \
+            -input=false \
+            -lockfile=readonly
+
+      - name: Verify existing Stack 15 state
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          tofu state list | sort > actual-state.txt
+
+          cat > expected-state.txt <<'EOF'
+          oci_identity_compartment.app_dev
+          oci_identity_compartment.app_test
+          oci_identity_compartment.environment["dev"]
+          oci_identity_compartment.environment["nonprod"]
+          oci_identity_compartment.environment["poc"]
+          oci_identity_compartment.environment["prod"]
+          EOF
+
+          sort -o expected-state.txt expected-state.txt
+
+          if ! diff -u expected-state.txt actual-state.txt; then
+            echo "Remote state does not match the six reviewed resources."
+            exit 1
+          fi
+
+          echo "Exact six-resource Stack 15 state confirmed."
+
+      - name: Verify downloaded plan scope
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          tofu show -json 15-compartments-destroy.tfplan \
+            > destroy-plan.json
+
+          jq -e '
+            [
+              .resource_changes[]
+              | select(.change.actions != ["no-op"])
+            ] as $changes
+            |
+            ($changes | length) == 6 and
+            all($changes[]; .change.actions == ["delete"]) and
+            (
+              [$changes[].address] | sort
+            ) == [
+              "oci_identity_compartment.app_dev",
+              "oci_identity_compartment.app_test",
+              "oci_identity_compartment.environment[\"dev\"]",
+              "oci_identity_compartment.environment[\"nonprod\"]",
+              "oci_identity_compartment.environment[\"poc\"]",
+              "oci_identity_compartment.environment[\"prod\"]"
+            ]
+          ' destroy-plan.json > /dev/null
+
+          jq -e '
+            [
+              .resource_changes[]
+              | select(.change.actions == ["delete"])
+              | {
+                  address: .address,
+                  name: .change.before.name,
+                  id: .change.before.id
+                }
+            ] | sort_by(.address)
+          ' destroy-plan.json
+
+          echo "Saved plan verified: exactly six compartment deletions."
+
+      - name: Apply exact reviewed Compartments destroy plan
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          echo "Applying saved plan from run ${PLAN_RUN_ID}."
+          echo "Target: six reviewed Stack 15 compartments."
+
+          tofu apply \
+            -input=false \
+            -lock-timeout=5m \
+            15-compartments-destroy.tfplan
+
+      - name: Verify Stack 15 state is empty
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          if tofu state list | grep -q .; then
+            echo "Stack 15 state is not empty. Investigate before proceeding."
+            tofu state list
+            exit 1
+          fi
+
+          echo "Stack 15 remote state is empty."
