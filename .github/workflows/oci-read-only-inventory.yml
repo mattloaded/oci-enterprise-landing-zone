@@ -111,6 +111,36 @@ jobs:
                 time_created: .data["time-created"]
               }'
 
+    
+      - name: Verify Stack 15 compartments directly
+        env:
+          COMPARTMENT_IDS: |
+            ocid1.compartment.oc1..aaaaaaaao5o6poeh4uu7kpjwbizssdqmpdkq5j3f2myhqgzcyed3cfuddfrq
+            ocid1.compartment.oc1..aaaaaaaaj25c7ubxymemsoge56d4i3ffx2hvxzrif5pm6bedpx6h3jooix3q
+            ocid1.compartment.oc1..aaaaaaaa6wrdwrf7omws6wpjrjvqibb4izxhacrtkluvolgavmrcxay7wgbq
+            ocid1.compartment.oc1..aaaaaaaa5j7eivwwyc3fo3izb6cujjfrvo5suoyrae6gxxadgtw3jhisdcia
+            ocid1.compartment.oc1..aaaaaaaa2o5khjugnu4zs4vvamnzmnvtkpppxghiwgmjfvx6shlav2samfbq
+            ocid1.compartment.oc1..aaaaaaaasp7r2dcouxyh4mztcwdacgnnnossvej4yinrnkax5gq6dsezre5a
+        run: |
+          set -euo pipefail
+
+          echo "Checking all six Stack 15 compartments directly through OCI IAM API"
+
+          while IFS= read -r compartment_id; do
+            [ -n "$compartment_id" ] || continue
+
+            oci iam compartment get \
+              --compartment-id "$compartment_id" \
+              --output json |
+              jq '{
+                name: .data.name,
+                id: .data.id,
+                lifecycle_state: .data["lifecycle-state"],
+                parent_compartment_id: .data["compartment-id"],
+                time_created: .data["time-created"]
+              }'
+          done <<< "$COMPARTMENT_IDS"
+
       - name: Collect tenancy resource inventory
         run: |
           set -euo pipefail
