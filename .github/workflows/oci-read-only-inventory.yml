@@ -92,6 +92,54 @@ jobs:
 
           echo "Compartment inventory collected."
 
+      - name: Check all known POC compartment lifecycle states
+        run: |
+          set -euo pipefail
+          mkdir -p inventory
+          : > inventory/known-compartment-status.jsonl
+
+          cat <<'EOF' | while IFS='|' read -r expected_name compartment_id; do
+          gh6|ocid1.compartment.oc1..aaaaaaaa657u6pm5w3tsg2uhwx5cbpabh6lk5lrwevopcwihn6liymii52va
+          app_dev|ocid1.compartment.oc1..aaaaaaaao5o6poeh4uu7kpjwbizssdqmpdkq5j3f2myhqgzcyed3cfuddfrq
+          app_test|ocid1.compartment.oc1..aaaaaaaaj25c7ubxymemsoge56d4i3ffx2hvxzrif5pm6bedpx6h3jooix3q
+          dev|ocid1.compartment.oc1..aaaaaaaa6wrdwrf7omws6wpjrjvqibb4izxhacrtkluvolgavmrcxay7wgbq
+          nonprod|ocid1.compartment.oc1..aaaaaaaa5j7eivwwyc3fo3izb6cujjfrvo5suoyrae6gxxadgtw3jhisdcia
+          poc|ocid1.compartment.oc1..aaaaaaaa2o5khjugnu4zs4vvamnzmnvtkpppxghiwgmjfvx6shlav2samfbq
+          prod|ocid1.compartment.oc1..aaaaaaaasp7r2dcouxyh4mztcwdacgnnnossvej4yinrnkax5gq6dsezre5a
+          core_top|ocid1.compartment.oc1..aaaaaaaaau5fanra3yf444ta63wvn3kjyut2qlqnrfdugvxzinjqeremq2ta
+          core_app|ocid1.compartment.oc1..aaaaaaaaipzjvtvlspgxiznakaoby4exe22dbm3lmw26u3aw23n7ymgx5yaq
+          core_database|ocid1.compartment.oc1..aaaaaaaallop3fqykmcwdysjqdjx44imsn34a576kbbrxncermthbygqjsza
+          core_network|ocid1.compartment.oc1..aaaaaaaawvhdnq7v34fh3gemoalx6c7fyw6dytc42ahzxdab7eprigvcffha
+          core_security|ocid1.compartment.oc1..aaaaaaaabjmej5vp24bg7epovoafizwqqknfefhfxlxswwawyium4cibyr4q
+          EOF
+            [ -n "$compartment_id" ] || continue
+            error_file="$(mktemp)"
+            if response="$(oci iam compartment get --compartment-id "$compartment_id" --output json 2>"$error_file")"; then
+              printf '%s\n' "$response" | jq -c --arg expected_name "$expected_name" '{
+                expected_name: $expected_name,
+                result: "FOUND",
+                name: .data.name,
+                id: .data.id,
+                lifecycle_state: .data["lifecycle-state"],
+                parent_compartment_id: .data["compartment-id"],
+                time_created: .data["time-created"]
+              }' | tee -a inventory/known-compartment-status.jsonl
+            elif grep -Eq '404|NotAuthorizedOrNotFound' "$error_file"; then
+              jq -cn --arg expected_name "$expected_name" --arg id "$compartment_id" '{
+                expected_name: $expected_name,
+                result: "NOT_FOUND",
+                id: $id
+              }' | tee -a inventory/known-compartment-status.jsonl
+            else
+              cat "$error_file" >&2
+              rm -f "$error_file"
+              exit 1
+            fi
+            rm -f "$error_file"
+          done
+
+          echo "Direct compartment lifecycle checks saved to inventory/known-compartment-status.jsonl"
+
       - name: Verify GH-6 compartment directly
         env:
           GH6_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa657u6pm5w3tsg2uhwx5cbpabh6lk5lrwevopcwihn6liymii52va
