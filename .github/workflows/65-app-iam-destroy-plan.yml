@@ -26,6 +26,7 @@ jobs:
       AWS_EC2_METADATA_DISABLED: "true"
       AWS_DEFAULT_REGION: ap-mumbai-1
       TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+      TF_VAR_memberships: "{}"
 
     steps:
       - name: Checkout main
