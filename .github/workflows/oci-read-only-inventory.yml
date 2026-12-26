@@ -92,6 +92,25 @@ jobs:
 
           echo "Compartment inventory collected."
 
+      - name: Verify GH-6 compartment directly
+        env:
+          GH6_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa657u6pm5w3tsg2uhwx5cbpabh6lk5lrwevopcwihn6liymii52va
+        run: |
+          set -euo pipefail
+
+          echo "Checking GH-6 compartment directly through OCI IAM API"
+
+          oci iam compartment get \
+            --compartment-id "$GH6_COMPARTMENT_OCID" \
+            --output json \
+            | jq '{
+                name: .data.name,
+                id: .data.id,
+                lifecycle_state: .data["lifecycle-state"],
+                parent_compartment_id: .data["compartment-id"],
+                time_created: .data["time-created"]
+              }'
+
       - name: Collect tenancy resource inventory
         run: |
           set -euo pipefail
