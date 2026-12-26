@@ -106,6 +106,7 @@ jobs:
 
           tofu plan \
             -destroy \
+            -var='memberships={}' \
             -input=false \
             -no-color \
             -lock-timeout=5m \
