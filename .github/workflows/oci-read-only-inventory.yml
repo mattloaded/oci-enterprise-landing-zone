@@ -141,6 +141,44 @@ jobs:
               }'
           done <<< "$COMPARTMENT_IDS"
 
+
+      - name: Collect OCI compartment deletion audit events
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p inventory
+
+          echo "Collecting OCI Audit events for 26 December 2026 UTC"
+
+          oci audit event list \
+            --compartment-id "$OCI_TENANCY_OCID" \
+            --start-time "2026-12-26T00:00:00Z" \
+            --end-time "2026-12-26T23:59:59Z" \
+            --all \
+            --output json \
+            > inventory/audit-events.json
+
+          jq '[
+            (.data // [])[]
+            | select(
+                ([
+                  (.eventName // ""),
+                  (.eventType // ""),
+                  (.data.request.path // ""),
+                  (.data.request.url // "")
+                ] | join(" "))
+                | test("DeleteCompartment|compartments"; "i")
+              )
+          ]' inventory/audit-events.json \
+            > inventory/compartment-audit-events.json
+
+          echo "Matching compartment audit events:"
+          jq '.' inventory/compartment-audit-events.json
+
+          echo "Audit event collection completed."
+
       - name: Collect tenancy resource inventory
         run: |
           set -euo pipefail
