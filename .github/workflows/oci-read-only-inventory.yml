@@ -1,5 +1,5 @@
 name: OCI - Read Only Tenancy Inventory
-
+# read only pipeline to collect tenancy and compartment inventory, and generate a summary report
 on:
   workflow_dispatch:
 
