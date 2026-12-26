@@ -1,0 +1,259 @@
+name: OCI Application Compartment 16 - GH-6 Destroy Plan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-compartment-gh6-destroy-plan
+  cancel-in-progress: false
+
+jobs:
+  destroy-plan:
+    name: Generate GH-6 Application Compartment Destroy Plan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: ap-mumbai-1
+      REQUEST_ID: GH-6
+      EXPECTED_COMPARTMENT: onboarding-smoke-test-2-dev-cmp
+      EXPECTED_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa657u6pm5w3tsg2uhwx5cbpabh6lk5lrwevopcwihn6liymii52va
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install onboarding dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check \
+            PyYAML==6.0.2 \
+            jsonschema==4.23.0
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" \
+            > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Resolve GH-6 onboarding manifest
+        id: manifest
+        run: |
+          set -euo pipefail
+
+          REQUEST_FILE=$(python \
+            scripts/onboarding/resolve_application_request.py \
+            --request-id "$REQUEST_ID")
+
+          test -s "$REQUEST_FILE"
+
+          echo "request_file=$REQUEST_FILE" >> "$GITHUB_OUTPUT"
+          echo "Resolved manifest: $REQUEST_FILE"
+
+      - name: Export trusted environment compartment IDs
+        run: |
+          set -euo pipefail
+
+          mkdir -p build/application-compartment
+
+          tofu -chdir=stacks/15-compartments init \
+            -input=false
+
+          tofu -chdir=stacks/15-compartments \
+            output -json compartment_ids \
+            > build/application-compartment/environment-compartment-ids.json
+
+          jq -e '
+            (keys | sort) == ["dev", "nonprod", "poc", "prod"] and
+            all(.[]; type == "string" and length > 0)
+          ' build/application-compartment/environment-compartment-ids.json \
+            > /dev/null
+
+      - name: Generate GH-6 Stack 16 inputs
+        env:
+          REQUEST_FILE: ${{ steps.manifest.outputs.request_file }}
+        run: |
+          set -euo pipefail
+
+          python scripts/onboarding/generate_application_compartment_inputs.py \
+            --request "$REQUEST_FILE" \
+            --environment-compartment-ids \
+              build/application-compartment/environment-compartment-ids.json \
+            --output stacks/16-application-compartments/terraform.tfvars.json
+
+          jq -e \
+            --arg name "$EXPECTED_COMPARTMENT" \
+            '
+              .request_id == "GH-6" and
+              .compartment_name == $name and
+              .environment == "Dev"
+            ' stacks/16-application-compartments/terraform.tfvars.json \
+            > /dev/null
+
+          echo "GH-6 request identity verified."
+
+      - name: Prepare Stack 16 destroy configuration
+        working-directory: stacks/16-application-compartments
+        run: |
+          set -euo pipefail
+
+          tofu providers lock -platform=linux_amd64
+
+          # Temporarily bypass prevent_destroy in this isolated
+          # destroy-plan runner only. Repository source is unchanged.
+          sed -i \
+            '/^[[:space:]]*prevent_destroy[[:space:]]*=[[:space:]]*true[[:space:]]*$/d' \
+            main.tf
+
+          if grep -Eq 'prevent_destroy[[:space:]]*=[[:space:]]*true' main.tf; then
+            echo "prevent_destroy is still enabled. Refusing to continue."
+            exit 1
+          fi
+
+          tofu fmt -check
+          tofu init -backend=false -input=false
+          tofu validate
+
+      - name: Initialize GH-6 request-specific remote state
+        working-directory: stacks/16-application-compartments
+        run: |
+          set -euo pipefail
+
+          STATE_KEY="landing-zone/16-application-compartments/gh-6/terraform.tfstate"
+
+          echo "Using existing GH-6 state key: $STATE_KEY"
+
+          tofu init \
+            -reconfigure \
+            -input=false \
+            -backend-config="key=$STATE_KEY"
+
+      - name: Verify existing GH-6 state identity
+        working-directory: stacks/16-application-compartments
+        run: |
+          set -euo pipefail
+
+          tofu state list | tee state-list.txt
+
+          grep -Fx \
+            'oci_identity_compartment.application' \
+            state-list.txt
+
+          tofu show -json > current-state.json
+
+          jq -e \
+            --arg name "$EXPECTED_COMPARTMENT" \
+            --arg id "$EXPECTED_COMPARTMENT_OCID" \
+            '
+              [
+                .values.root_module.resources[]
+                | select(
+                    .address == "oci_identity_compartment.application" and
+                    .values.name == $name and
+                    .values.id == $id
+                  )
+              ] | length == 1
+            ' current-state.json > /dev/null
+
+          echo "Verified exact GH-6 compartment in remote state."
+
+      - name: Generate saved GH-6 destroy plan
+        working-directory: stacks/16-application-compartments
+        run: |
+          set -euo pipefail
+
+          tofu plan \
+            -destroy \
+            -input=false \
+            -no-color \
+            -lock-timeout=5m \
+            -var-file=terraform.tfvars.json \
+            -out=application-compartment-destroy.tfplan
+
+          tofu show -no-color application-compartment-destroy.tfplan \
+            | tee application-compartment-destroy-plan.txt
+
+      - name: Verify destroy plan scope
+        working-directory: stacks/16-application-compartments
+        run: |
+          set -euo pipefail
+
+          tofu show -json application-compartment-destroy.tfplan \
+            > destroy-plan.json
+
+          jq -e \
+            --arg name "$EXPECTED_COMPARTMENT" \
+            --arg id "$EXPECTED_COMPARTMENT_OCID" \
+            '
+              [
+                .resource_changes[]
+                | select(.change.actions == ["delete"])
+              ] as $deletes
+              |
+              ($deletes | length) == 1 and
+              $deletes[0].address == "oci_identity_compartment.application" and
+              $deletes[0].change.before.name == $name and
+              $deletes[0].change.before.id == $id
+            ' destroy-plan.json > /dev/null
+
+          echo "Verified: exactly one compartment will be destroyed."
+          echo "No other resources are included in the destroy plan."
+
+      - name: Upload reviewed GH-6 destroy plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-compartment-gh6-destroy-plan-${{ github.run_id }}
+          path: |
+            stacks/16-application-compartments/application-compartment-destroy.tfplan
+            stacks/16-application-compartments/application-compartment-destroy-plan.txt
+            stacks/16-application-compartments/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 1
+
+      - name: Publish review instructions
+        run: |
+          echo "GH-6 destroy plan generated successfully."
+          echo "Review the uploaded artifact before any apply."
+          echo "No OCI resources have been modified."
