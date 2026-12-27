@@ -1,3 +1,4 @@
+
 locals {
   environment_compartments = {
     for key, compartment in var.compartments :
@@ -104,41 +105,41 @@ output "compartment_ids" {
 
 # ---------------------------------------------------------
 # Temporary compatibility output
-# Retain until all existing consumers have migrated.
+# Tolerate resources not yet imported into state.
 # ---------------------------------------------------------
 
 output "environment_compartments" {
   description = "Legacy-compatible compartment IDs and names during migration."
 
   value = {
-    "POC-CMP" = {
+    "POC-CMP" = try({
       id   = oci_identity_compartment.environment["poc"].id
       name = oci_identity_compartment.environment["poc"].name
-    }
+    }, null)
 
-    "DEV-CMP" = {
+    "DEV-CMP" = try({
       id   = oci_identity_compartment.environment["dev"].id
       name = oci_identity_compartment.environment["dev"].name
-    }
+    }, null)
 
-    "NONPROD-CMP" = {
+    "NONPROD-CMP" = try({
       id   = oci_identity_compartment.environment["nonprod"].id
       name = oci_identity_compartment.environment["nonprod"].name
-    }
+    }, null)
 
-    "PROD-CMP" = {
+    "PROD-CMP" = try({
       id   = oci_identity_compartment.environment["prod"].id
       name = oci_identity_compartment.environment["prod"].name
-    }
+    }, null)
 
-    "APP-DEV-CMP" = {
+    "APP-DEV-CMP" = try({
       id   = oci_identity_compartment.app_dev.id
       name = oci_identity_compartment.app_dev.name
-    }
+    }, null)
 
-    "APP-TEST-CMP" = {
+    "APP-TEST-CMP" = try({
       id   = oci_identity_compartment.app_test.id
       name = oci_identity_compartment.app_test.name
-    }
+    }, null)
   }
 }
