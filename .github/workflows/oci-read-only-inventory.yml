@@ -227,6 +227,26 @@ jobs:
 
           echo "Audit event collection completed."
 
+      - name: Diagnose OCI resource search command
+        run: |
+          set -euo pipefail
+
+          mkdir -p inventory
+
+          oci --version > inventory/oci-cli-version.txt
+
+          oci search resource --help \
+            > inventory/resource-search-help.txt
+
+          oci search resource structured-search --help \
+            > inventory/structured-search-help.txt
+
+          echo "OCI CLI version:"
+          cat inventory/oci-cli-version.txt
+
+          echo "Structured search command options:"
+          cat inventory/structured-search-help.txt
+          
       - name: Collect tenancy resource inventory
         run: |
           set -euo pipefail
