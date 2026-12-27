@@ -21,7 +21,6 @@ module "core_lz" {
   enclosing_compartment_options = "Yes, deploy new"
   deploy_app_cmp                = true
   deploy_database_cmp           = true
-  enable_cmp_delete             = var.enable_cmp_delete
 
   # Networking
   define_net            = true
