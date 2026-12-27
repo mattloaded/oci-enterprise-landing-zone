@@ -194,19 +194,17 @@ jobs:
           oci_identity_compartment.app_dev
           oci_identity_compartment.app_test
           oci_identity_compartment.environment["dev"]
-          oci_identity_compartment.environment["nonprod"]
           oci_identity_compartment.environment["poc"]
-          oci_identity_compartment.environment["prod"]
           EOF
 
           sort -o expected-state.txt expected-state.txt
 
           if ! diff -u expected-state.txt actual-state.txt; then
-            echo "Remote state does not match the six reviewed resources."
+            echo "Remote state does not match the four reviewed resources."
             exit 1
           fi
 
-          echo "Exact six-resource Stack 15 state confirmed."
+          echo "Exact four-resource Stack 15 state confirmed."
 
       - name: Verify downloaded plan scope
         working-directory: stacks/15-compartments
@@ -222,7 +220,7 @@ jobs:
               | select(.change.actions != ["no-op"])
             ] as $changes
             |
-            ($changes | length) == 6 and
+            ($changes | length) == 4 and
             all($changes[]; .change.actions == ["delete"]) and
             (
               [$changes[].address] | sort
@@ -230,9 +228,7 @@ jobs:
               "oci_identity_compartment.app_dev",
               "oci_identity_compartment.app_test",
               "oci_identity_compartment.environment[\"dev\"]",
-              "oci_identity_compartment.environment[\"nonprod\"]",
-              "oci_identity_compartment.environment[\"poc\"]",
-              "oci_identity_compartment.environment[\"prod\"]"
+              "oci_identity_compartment.environment[\"poc\"]"
             ]
           ' destroy-plan.json > /dev/null
 
@@ -248,7 +244,7 @@ jobs:
             ] | sort_by(.address)
           ' destroy-plan.json
 
-          echo "Saved plan verified: exactly six compartment deletions."
+          echo "Saved plan verified: exactly four compartment deletions."
 
       - name: Apply exact reviewed Compartments destroy plan
         working-directory: stacks/15-compartments
@@ -256,7 +252,7 @@ jobs:
           set -euo pipefail
 
           echo "Applying saved plan from run ${PLAN_RUN_ID}."
-          echo "Target: six reviewed Stack 15 compartments."
+          echo "Target: four reviewed Stack 15 compartments."
 
           tofu apply \
             -input=false \
