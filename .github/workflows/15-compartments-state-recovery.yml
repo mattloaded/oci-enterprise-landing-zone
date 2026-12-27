@@ -199,10 +199,6 @@ jobs:
           do
             printf '%s: %s\n' "$address" "$(state_id "$address")"
           done
-          tofu state show -json 'oci_identity_compartment.environment["poc"]' | jq -r '"poc: " + .attributes.id'
-          tofu state show -json 'oci_identity_compartment.environment["dev"]' | jq -r '"dev: " + .attributes.id'
-          tofu state show -json oci_identity_compartment.app_dev | jq -r '"app_dev: " + .attributes.id'
-          tofu state show -json oci_identity_compartment.app_test | jq -r '"app_test: " + .attributes.id'
 
       - name: Publish recovery summary
         if: success()
