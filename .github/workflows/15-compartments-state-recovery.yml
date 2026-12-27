@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   recover-state:
-    name: Import Existing Stack 15 Compartments
+    name: Diagnose and Import Stack 15 app_test
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
@@ -37,6 +37,17 @@ jobs:
         uses: opentofu/setup-opentofu@v1
         with:
           tofu_version: "1.13.11"
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install OCI CLI
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check oci-cli
+          oci --version
 
       - name: Validate required secrets
         env:
@@ -94,123 +105,164 @@ jobs:
         working-directory: stacks/15-compartments
         run: tofu validate -no-color
 
-      - name: Import existing OCI compartments into state
+      - name: Verify existing state and diagnose app_test import
         working-directory: stacks/15-compartments
+        env:
+          APP_TEST_OCID: ocid1.compartment.oc1..aaaaaaaaaj25c7ubxymemsoge56d4i3ffx2hvxzrif5pm6bedpx6h3jooix3q
+          POC_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa2o5khjugnu4zs4vvamnzmnvtkpppxghiwgmjfvx6shlav2samfbq
+          DEV_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa6wrdwrf7omws6wpjrjvqibb4izxhacrtkluvolgavmrcxay7wgbq
+          APP_DEV_OCID: ocid1.compartment.oc1..aaaaaaaao5o6poeh4uu7kpjwbizssdqmpdkq5j3f2myhqgzcyed3cfuddfrq
         run: |
           set -euo pipefail
 
-          # Only these four existing ACTIVE compartments are in scope.
-          # Import updates OpenTofu state; it does not create or delete OCI resources.
+          state_id() {
+            local address="$1"
 
-          cat > expected-state.txt <<'EOF'
+            tofu show -json |
+              jq -r --arg address "$address" '
+                [
+                  .. | objects
+                  | select(.address? == $address)
+                  | .values.id // empty
+                ]
+                | first // empty
+              '
+          }
+
+          # The three successful imports must still be present and correct.
+          cat > expected-existing-state.txt <<'EOF'
+          oci_identity_compartment.app_dev
+          oci_identity_compartment.environment["dev"]
+          oci_identity_compartment.environment["poc"]
+          EOF
+
+          sort -o expected-existing-state.txt expected-existing-state.txt
+          tofu state list | sort > current-state.txt
+
+          if ! diff -u expected-existing-state.txt current-state.txt; then
+            echo "Stack 15 state does not contain exactly the three expected existing imports."
+            echo "Stopping without attempting another import."
+            exit 1
+          fi
+
+          echo "Verifying the three existing state IDs..."
+
+          while IFS='|' read -r address expected_id; do
+            actual_id="$(state_id "$address")"
+
+            if [[ "$actual_id" != "$expected_id" ]]; then
+              echo "State ID mismatch for $address"
+              echo "Expected: $expected_id"
+              echo "Actual:   $actual_id"
+              exit 1
+            fi
+
+            echo "Verified: $address"
+          done <<EOF
+          oci_identity_compartment.environment["poc"]|$POC_COMPARTMENT_OCID
+          oci_identity_compartment.environment["dev"]|$DEV_COMPARTMENT_OCID
+          oci_identity_compartment.app_dev|$APP_DEV_OCID
+          EOF
+
+          echo
+          echo "Querying app_test directly through OCI CLI immediately before import..."
+
+          app_test_response="$RUNNER_TEMP/app-test-response.json"
+          app_test_error="$RUNNER_TEMP/app-test-error.txt"
+
+          if ! oci iam compartment get \
+            --compartment-id "$APP_TEST_OCID" \
+            --output json \
+            > "$app_test_response" 2> "$app_test_error"; then
+            echo "OCI CLI could not retrieve app_test. Import will not be attempted."
+            cat "$app_test_error"
+            exit 1
+          fi
+
+          actual_id="$(jq -r '.data.id // empty' "$app_test_response")"
+          actual_name="$(jq -r '.data.name // empty' "$app_test_response")"
+          actual_state="$(jq -r '.data["lifecycle-state"] // empty' "$app_test_response")"
+          actual_parent="$(jq -r '.data["compartment-id"] // empty' "$app_test_response")"
+
+          echo "OCI CLI pre-import result:"
+          jq '{
+            id: .data.id,
+            name: .data.name,
+            lifecycle_state: .data["lifecycle-state"],
+            parent_compartment_id: .data["compartment-id"]
+          }' "$app_test_response"
+
+          if [[ "$actual_id" != "$APP_TEST_OCID" ]]; then
+            echo "The returned compartment OCID does not match the expected OCID."
+            exit 1
+          fi
+
+          if [[ "$actual_name" != "ocipoc-app-test-cmp" ]]; then
+            echo "Unexpected compartment name: $actual_name"
+            exit 1
+          fi
+
+          if [[ "$actual_state" != "ACTIVE" ]]; then
+            echo "app_test is not ACTIVE. Current state: $actual_state"
+            exit 1
+          fi
+
+          if [[ "$actual_parent" != "$POC_COMPARTMENT_OCID" ]]; then
+            echo "app_test parent compartment does not match poc-cmp."
+            echo "Actual parent: $actual_parent"
+            exit 1
+          fi
+
+          echo
+          echo "Pre-import OCI checks passed."
+          echo "Attempting import of app_test only..."
+
+          tofu import -input=false \
+            'oci_identity_compartment.app_test' \
+            "$APP_TEST_OCID" \
+            2>&1 | tee "$RUNNER_TEMP/app-test-import.log"
+
+          echo
+          echo "Verifying imported app_test state ID..."
+
+          imported_id="$(state_id 'oci_identity_compartment.app_test')"
+
+          if [[ "$imported_id" != "$APP_TEST_OCID" ]]; then
+            echo "Imported state ID does not match the expected app_test OCID."
+            echo "Expected: $APP_TEST_OCID"
+            echo "Actual:   $imported_id"
+            exit 1
+          fi
+
+          # Verify the final state contains exactly the four intended addresses.
+          cat > expected-final-state.txt <<'EOF'
           oci_identity_compartment.app_dev
           oci_identity_compartment.app_test
           oci_identity_compartment.environment["dev"]
           oci_identity_compartment.environment["poc"]
           EOF
 
-          sort -o expected-state.txt expected-state.txt
+          sort -o expected-final-state.txt expected-final-state.txt
+          tofu state list | sort > final-state.txt
 
-          tofu state list | sort > current-state.txt
-
-          # Refuse to proceed if state contains anything outside the four
-          # explicitly approved Stack 15 addresses.
-          if ! comm -23 current-state.txt expected-state.txt | grep -q .; then
-            :
-          else
-            echo "Unexpected resource addresses exist in Stack 15 state:"
-            comm -23 current-state.txt expected-state.txt
-            exit 1
-          fi
-         
-          state_id() {
-            local address="$1"
-
-            tofu show -json |
-                jq -r --arg address "$address" '
-                [
-                    .. | objects
-                    | select(.address? == $address)
-                    | .values.id // empty
-                ]
-                | first // empty
-                '
-           }
-           import_if_missing() {
-            local address="$1"
-            local ocid="$2"
-
-            if grep -Fxq "$address" current-state.txt; then
-                echo "Already present in state: $address"
-
-                actual_id="$(state_id "$address")"
-
-                if [[ "$actual_id" != "$ocid" ]]; then
-                echo "State ID mismatch for $address"
-                echo "Expected: $ocid"
-                echo "Actual:   $actual_id"
-                exit 1
-                fi
-            else
-                echo "Importing existing OCI compartment: $address"
-                tofu import -input=false "$address" "$ocid"
-            fi
-            }
-
-          current_state_refresh=0
-
-          # Import parent compartments first.
-          import_if_missing \
-            'oci_identity_compartment.environment["poc"]' \
-            'ocid1.compartment.oc1..aaaaaaaa2o5khjugnu4zs4vvamnzmnvtkpppxghiwgmjfvx6shlav2samfbq'
-
-          import_if_missing \
-            'oci_identity_compartment.environment["dev"]' \
-            'ocid1.compartment.oc1..aaaaaaaa6wrdwrf7omws6wpjrjvqibb4izxhacrtkluvolgavmrcxay7wgbq'
-
-          # Then import the existing POC application compartments.
-          import_if_missing \
-            'oci_identity_compartment.app_dev' \
-            'ocid1.compartment.oc1..aaaaaaaao5o6poeh4uu7kpjwbizssdqmpdkq5j3f2myhqgzcyed3cfuddfrq'
-
-          import_if_missing \
-            'oci_identity_compartment.app_test' \
-            'ocid1.compartment.oc1..aaaaaaaaaj25c7ubxymemsoge56d4i3ffx2hvxzrif5pm6bedpx6h3jooix3q'
-
-          # Verify the final remote state contains exactly these four addresses.
-          tofu state list | sort > actual-state.txt
-
-          if ! diff -u expected-state.txt actual-state.txt; then
-            echo "Final Stack 15 state does not match the four expected compartments."
+          if ! diff -u expected-final-state.txt final-state.txt; then
+            echo "Final Stack 15 state does not match the four expected addresses."
             exit 1
           fi
 
-          echo "Verified Stack 15 state:"
-          cat actual-state.txt
-
-          echo
-          echo "Verified imported compartment IDs:"
-
-          for address in \
-            'oci_identity_compartment.environment["poc"]' \
-            'oci_identity_compartment.environment["dev"]' \
-            'oci_identity_compartment.app_dev' \
-            'oci_identity_compartment.app_test'
-          do
-            printf '%s: %s\n' "$address" "$(state_id "$address")"
-          done
+          echo "Stack 15 state verification succeeded:"
+          cat final-state.txt
 
       - name: Publish recovery summary
         if: success()
         run: |
           {
-            echo "## Stack 15 state recovery completed"
+            echo "## Stack 15 app_test state recovery completed"
             echo
-            echo "- Four existing ACTIVE OCI compartments imported."
-            echo "- Existing remote state key preserved."
-            echo "- No OCI compartment create or delete operation was performed."
-            echo "- Deleted nonprod/prod compartments were not imported."
-            echo "- GH-6 and Core TOP compartments were not touched."
-            echo
-            echo "Next: generate a fresh Stack 15 destroy plan and review its exact scope."
+            echo "- Three previously imported resources were verified."
+            echo "- OCI CLI pre-import check confirmed app_test details."
+            echo "- app_test was imported and its state ID verified."
+            echo "- Exactly four expected Stack 15 addresses are present."
+            echo "- Existing remote state key was preserved."
+            echo "- No plan, apply, destroy, create, update, or delete operation was run."
           } >> "$GITHUB_STEP_SUMMARY"
