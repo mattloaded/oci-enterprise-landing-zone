@@ -141,3 +141,4 @@ output "environment_compartments" {
       name = oci_identity_compartment.app_test.name
     }
   }
+}
