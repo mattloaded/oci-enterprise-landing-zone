@@ -255,14 +255,26 @@ jobs:
         run: |
           set -euo pipefail
 
+          mkdir -p inventory
+
           oci search resource structured-search \
             --query-text "query all resources" \
-            --all \
+            --limit 1000 \
             --output json \
             > inventory/resources.json
 
           test -s inventory/resources.json
-          echo "Resource inventory collected."
+
+          resource_count="$(jq '.data.items | length' inventory/resources.json)"
+
+          echo "Resources returned: $resource_count"
+
+          if [[ "$resource_count" -ge 1000 ]]; then
+            echo "The result reached the 1000-item limit. A paginated inventory is required."
+            exit 1
+          fi
+
+          echo "Resource inventory collected below the 1000-item limit."
 
       - name: Generate inventory summary
         env:
