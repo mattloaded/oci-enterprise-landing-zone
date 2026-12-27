@@ -122,28 +122,40 @@ jobs:
             comm -23 current-state.txt expected-state.txt
             exit 1
           fi
+         
+          state_id() {
+            local address="$1"
 
-          import_if_missing() {
+            tofu show -json |
+                jq -r --arg address "$address" '
+                [
+                    .. | objects
+                    | select(.address? == $address)
+                    | .values.id // empty
+                ]
+                | first // empty
+                '
+           }
+           import_if_missing() {
             local address="$1"
             local ocid="$2"
 
             if grep -Fxq "$address" current-state.txt; then
-              echo "Already present in state: $address"
+                echo "Already present in state: $address"
 
-              actual_id="$(tofu state show -json "$address" | jq -r '.attributes.id')"
+                actual_id="$(state_id "$address")"
 
-              if [[ "$actual_id" != "$ocid" ]]; then
+                if [[ "$actual_id" != "$ocid" ]]; then
                 echo "State ID mismatch for $address"
                 echo "Expected: $ocid"
                 echo "Actual:   $actual_id"
                 exit 1
-              fi
+                fi
             else
-              echo "Importing existing OCI compartment: $address"
-              tofu import -input=false "$address" "$ocid"
-              current_state_refresh=1
+                echo "Importing existing OCI compartment: $address"
+                tofu import -input=false "$address" "$ocid"
             fi
-          }
+            }
 
           current_state_refresh=0
 
@@ -178,6 +190,15 @@ jobs:
 
           echo
           echo "Verified imported compartment IDs:"
+
+          for address in \
+            'oci_identity_compartment.environment["poc"]' \
+            'oci_identity_compartment.environment["dev"]' \
+            'oci_identity_compartment.app_dev' \
+            'oci_identity_compartment.app_test'
+          do
+            printf '%s: %s\n' "$address" "$(state_id "$address")"
+          done
           tofu state show -json 'oci_identity_compartment.environment["poc"]' | jq -r '"poc: " + .attributes.id'
           tofu state show -json 'oci_identity_compartment.environment["dev"]' | jq -r '"dev: " + .attributes.id'
           tofu state show -json oci_identity_compartment.app_dev | jq -r '"app_dev: " + .attributes.id'
