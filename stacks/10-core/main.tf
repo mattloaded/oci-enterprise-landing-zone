@@ -4,7 +4,7 @@ moved {
 }
 
 module "core_lz" {
-  source = "git::https://github.com/mattloaded/terraform-oci-core-landingzone.git?ref=v1.6.1-poc.2"
+  source = "git::https://github.com/mattloaded/terraform-oci-core-landingzone.git?ref=v1.6.1-poc.3"
 
   # OCI authentication
   tenancy_ocid         = var.tenancy_ocid
@@ -21,6 +21,7 @@ module "core_lz" {
   enclosing_compartment_options = "Yes, deploy new"
   deploy_app_cmp                = true
   deploy_database_cmp           = true
+  enable_cmp_delete             = var.enable_cmp_delete
 
   # Networking
   define_net            = true
