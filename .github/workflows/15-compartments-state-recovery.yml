@@ -26,6 +26,7 @@ jobs:
       AWS_EC2_METADATA_DISABLED: "true"
       AWS_DEFAULT_REGION: ap-mumbai-1
       TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+      OCI_REGION: ${{ secrets.OCI_REGION }}
 
     steps:
       - name: Checkout main
@@ -57,6 +58,7 @@ jobs:
           OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
           OCI_OBJECT_STORAGE_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
           OCI_OBJECT_STORAGE_SECRET_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
         run: |
           set -euo pipefail
 
@@ -73,6 +75,7 @@ jobs:
           OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
           OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
           OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
         run: |
           set -euo pipefail
 
@@ -112,6 +115,7 @@ jobs:
           POC_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa2o5khjugnu4zs4vvamnzmnvtkpppxghiwgmjfvx6shlav2samfbq
           DEV_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa6wrdwrf7omws6wpjrjvqibb4izxhacrtkluvolgavmrcxay7wgbq
           APP_DEV_OCID: ocid1.compartment.oc1..aaaaaaaao5o6poeh4uu7kpjwbizssdqmpdkq5j3f2myhqgzcyed3cfuddfrq
+          OCI_REGION: ${{ secrets.OCI_REGION }}
         run: |
           set -euo pipefail
 
