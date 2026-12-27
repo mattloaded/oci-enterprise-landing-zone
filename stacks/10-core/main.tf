@@ -4,7 +4,7 @@ moved {
 }
 
 module "core_lz" {
-  source = "git::https://github.com/mattloaded/terraform-oci-core-landingzone.git?ref=v1.6.1-poc.2"
+  source = "git::https://github.com/mattloaded/terraform-oci-core-landingzone.git?ref=v1.6.1-poc.3"
 
   # OCI authentication
   tenancy_ocid         = var.tenancy_ocid

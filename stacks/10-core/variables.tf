@@ -107,3 +107,9 @@ variable "applications" {
     }
   }
 }
+# Core Landing Zone compartment deletion control
+variable "enable_cmp_delete" {
+  description = "Whether Core Landing Zone compartments should be physically deleted when destroyed."
+  type        = bool
+  default     = false
+}
