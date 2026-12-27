@@ -235,17 +235,21 @@ jobs:
 
           oci --version > inventory/oci-cli-version.txt
 
-          oci search resource --help \
-            > inventory/resource-search-help.txt
-
+          # Capture help output even if this OCI CLI version returns
+          # a non-zero exit code for help requests.
           oci search resource structured-search --help \
-            > inventory/structured-search-help.txt
+            > inventory/structured-search-help.txt 2>&1 || true
 
           echo "OCI CLI version:"
           cat inventory/oci-cli-version.txt
 
           echo "Structured search command options:"
           cat inventory/structured-search-help.txt
+
+          if [[ ! -s inventory/structured-search-help.txt ]]; then
+            echo "No structured-search help output was returned."
+            exit 1
+          fi
           
       - name: Collect tenancy resource inventory
         run: |
