@@ -277,8 +277,6 @@ jobs:
           echo "Resource inventory collected below the 1000-item limit."
 
       - name: Generate inventory summary
-        env:
-          OCI_REGION: ${{ secrets.OCI_REGION }}
         run: |
           set -euo pipefail
 
