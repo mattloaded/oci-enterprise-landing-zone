@@ -111,7 +111,7 @@ jobs:
       - name: Verify existing state and diagnose app_test import
         working-directory: stacks/15-compartments
         env:
-          APP_TEST_OCID: ocid1.compartment.oc1..aaaaaaaaaj25c7ubxymemsoge56d4i3ffx2hvxzrif5pm6bedpx6h3jooix3q
+          APP_TEST_OCID: ocid1.compartment.oc1..aaaaaaaaj25c7ubxymemsoge56d4i3ffx2hvxzrif5pm6bedpx6h3jooix3q
           POC_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa2o5khjugnu4zs4vvamnzmnvtkpppxghiwgmjfvx6shlav2samfbq
           DEV_COMPARTMENT_OCID: ocid1.compartment.oc1..aaaaaaaa6wrdwrf7omws6wpjrjvqibb4izxhacrtkluvolgavmrcxay7wgbq
           APP_DEV_OCID: ocid1.compartment.oc1..aaaaaaaao5o6poeh4uu7kpjwbizssdqmpdkq5j3f2myhqgzcyed3cfuddfrq
