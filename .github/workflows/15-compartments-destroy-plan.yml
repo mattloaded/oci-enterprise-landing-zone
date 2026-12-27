@@ -26,6 +26,7 @@ jobs:
       AWS_EC2_METADATA_DISABLED: "true"
       AWS_DEFAULT_REGION: ap-mumbai-1
       TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+      TF_VAR_enable_delete: "true"
 
     steps:
       - name: Checkout main
@@ -132,6 +133,7 @@ jobs:
             echo
             echo "- Artifact: \`15-compartments-destroy-plan-${GITHUB_RUN_ID}\`"
             echo "- State: existing \`landing-zone/15-compartments/terraform.tfstate\`"
+            echo "- Physical compartment deletion: explicitly enabled for this destroy plan."
             echo "- Action: plan only; no apply or OCI deletion was performed."
             echo "- Review the complete \`15-compartments-destroy-plan.txt\` artifact before any separate destroy-apply workflow is considered."
           } >> "$GITHUB_STEP_SUMMARY"

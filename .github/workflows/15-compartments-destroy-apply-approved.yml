@@ -4,10 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       plan_run_id:
-        description: "Successful Stack 15 destroy-plan run ID"
+        description: "Successful Stack 15 destroy-plan run ID to apply"
         required: true
         type: string
-        default: "51915852602"
 
 permissions:
   contents: read
@@ -69,11 +68,6 @@ jobs:
             exit 1
           fi
 
-          if [[ "$PLAN_RUN_ID" != "51915852602" ]]; then
-            echo "This approved workflow is restricted to reviewed plan run 51915852602."
-            exit 1
-          fi
-
           echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
           echo "Validated source plan run: $PLAN_RUN_ID"
@@ -109,7 +103,7 @@ jobs:
 
     environment:
       name: application-compartment-apply
-      url: https://github.com/${{ github.repository }}/actions/runs/51915852602
+      url: https://github.com/${{ github.repository }}/actions/runs/${{ inputs.plan_run_id }}
 
     defaults:
       run:

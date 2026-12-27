@@ -3,6 +3,14 @@ variable "tenancy_ocid" {
   type        = string
 }
 
+# Physical deletion is disabled by default.
+# The dedicated destroy-plan workflow explicitly enables it.
+variable "enable_delete" {
+  description = "Whether Stack 15 compartments should be physically deleted when destroyed."
+  type        = bool
+  default     = false
+}
+
 variable "compartments" {
   description = "Environment compartments keyed by stable logical identifiers."
 
