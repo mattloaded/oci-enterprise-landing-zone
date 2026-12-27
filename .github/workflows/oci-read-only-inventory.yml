@@ -294,30 +294,39 @@ jobs:
             echo "Generated: $(date -u)"
             echo
             echo "ROOT COMPARTMENT"
-            jq -r '.data | "Name: \(.name)\nState: \(."lifecycle-state")\nOCID: \(.id)' \
-              inventory/root-compartment.json
+            jq -r '.data | [
+              "Name: " + .name,
+              "State: " + .["lifecycle-state"],
+              "OCID: " + .id
+            ] | .[]' inventory/root-compartment.json
+
             echo
             echo "CHILD COMPARTMENTS"
-            jq -r '(.data // [])[] | "\(.name) | \(."lifecycle-state") | \(.id)"' \
-              inventory/compartments.json
+            jq -r '(.data // [])[] | [
+              .name,
+              .["lifecycle-state"],
+              .id
+            ] | @tsv' inventory/compartments.json
+
             echo
             echo "RESOURCE COUNTS BY TYPE"
             jq -r '
               (.data.items // [])
-              | group_by(."resource-type")
-              | .[]
-              | "\(.[0]["resource-type"]): \(length)"
+              | group_by(.["resource-type"])[]
+              | [.[0]["resource-type"], (length | tostring)]
+              | @tsv
             ' inventory/resources.json
+
             echo
             echo "RESOURCE DETAILS"
             jq -r '
               (.data.items // [])[]
               | [
-                  ."resource-type",
-                  ."display-name",
-                  ."lifecycle-state",
-                  ."compartment-id",
-                  .identifier
+                  .["resource-type"] // "",
+                  .["display-name"] // "",
+                  .["lifecycle-state"] // "",
+                  .["compartment-id"] // "",
+                  .identifier // ""
                 ]
               | @tsv
             ' inventory/resources.json
