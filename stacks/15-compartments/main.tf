@@ -40,6 +40,7 @@ resource "oci_identity_compartment" "environment" {
   compartment_id = var.tenancy_ocid
   name           = each.value.name
   description    = each.value.description
+  enable_delete  = var.enable_delete
 
   freeform_tags = merge(var.common_tags, {
     Environment = each.value.environment
@@ -49,15 +50,14 @@ resource "oci_identity_compartment" "environment" {
 # ---------------------------------------------------------
 # Legacy application compartments
 #
-# Retained temporarily because governance and application
-# IAM stacks still depend on these compartments.
-# Do not remove until their dependencies are migrated.
+# These remain in state for the final Stack 15 cleanup.
 # ---------------------------------------------------------
 
 resource "oci_identity_compartment" "app_dev" {
   compartment_id = oci_identity_compartment.environment["poc"].id
   name           = "ocipoc-app-dev-cmp"
   description    = "Development application compartment within POC."
+  enable_delete  = var.enable_delete
 
   freeform_tags = merge(var.common_tags, {
     Environment = "POC"
@@ -69,6 +69,7 @@ resource "oci_identity_compartment" "app_test" {
   compartment_id = oci_identity_compartment.environment["poc"].id
   name           = "ocipoc-app-test-cmp"
   description    = "Test application compartment within POC."
+  enable_delete  = var.enable_delete
 
   freeform_tags = merge(var.common_tags, {
     Environment = "POC"
@@ -140,4 +141,3 @@ output "environment_compartments" {
       name = oci_identity_compartment.app_test.name
     }
   }
-}
