@@ -5,6 +5,8 @@ The repository is evolving from a POC into a modular OCI Platform Landing Zone a
 
 This is the target architecture, not a claim that every component is deployed. OCI POC infrastructure was cleaned in December 2026; the backend compartment, Object Storage bucket and state objects are retained.
 
+**Architecture diagram:** [Modular Platform and Application Landing Zone](modular-landing-zone-architecture.md).
+
 ## Platform Landing Zone
 The platform layer provides shared capabilities consumed by multiple applications:
 - Environment roots: `poc-cmp`, `dev-cmp`, `nonprod-cmp`, `prod-cmp`.
