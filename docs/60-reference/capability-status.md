@@ -1,6 +1,6 @@
 # Capability status
 
-**Baseline:** repository branch `main` at commit `716e681080b82858be7a73bf68984dfb2f94e10d` (28 December 2026). OCI infrastructure cleanup was confirmed through OCI Resource Explorer. The dedicated backend compartment, Object Storage bucket and remote state are retained.
+**Original documentation baseline:** repository branch `main` at commit `716e681080b82858be7a73bf68984dfb2f94e10d` (28 December 2026). This status table is maintained as capabilities evolve. OCI infrastructure cleanup was confirmed through OCI Resource Explorer. The dedicated backend compartment, Object Storage bucket and remote state are retained.
 
 | Capability | Repository evidence | Status | Qualification |
 |---|---|---|---|
@@ -13,10 +13,10 @@
 | Application IAM | `stacks/65-app-iam` | Partially implemented | Earlier roles are POC/legacy scoped |
 | IAM policy management | `stacks/66-iam-policies`, `policies/`, Python validator | Partially implemented | Narrow validator, not a complete OCI IAM parser |
 | OPA/Conftest | Future integration | Planned | Policy rules, tests, exceptions and enforcement lifecycle |
-| Checkov/equivalent IaC scan | Future integration | Planned | Validate OpenTofu coverage and custom OCI checks |
-| Secrets scanning | Future integration | Planned | Select/configure scanner |
+| Checkov IaC scan | `.github/workflows/security-observations.yml` | Observational pilot implemented | Checkov 3.4.18 scans active stacks; findings are non-blocking |
+| Secrets scanning | `.github/workflows/security-observations.yml` | Observational pilot implemented | Gitleaks v8.30.1 scans Git history; redacted findings are non-blocking |
 | Dependency/source scanning | Future integration | Planned | Select based on languages and dependencies |
-| Unified pipeline security gates | Existing workflows differ | Planned | Standardize checks, severity and exceptions |
+| Unified pipeline security gates | `landing-zone-pr-validation.yml` plus security observations | Partially implemented | OpenTofu/policy checks are required; scanner findings are report-only |
 | OCI Cloud Guard | ADR-0004 | Optional / disabled in POC | No current enablement implied |
 | Golden Image Factory | `stacks/70-image-pipeline` placeholder | Planned | Build/scan/approve/publish lifecycle absent |
 | End-to-end orchestration | No complete parent workflow | Planned | Compartment, network, IAM, governance and verification not unified |
