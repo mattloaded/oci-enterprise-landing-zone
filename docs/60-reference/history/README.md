@@ -4,10 +4,12 @@ These records are retained for traceability. They contain dated POC assumptions,
 
 Use the current [architecture overview](../../00-architecture/landing-zone-overview.md) and [capability status](../capability-status.md) first.
 
-- Legacy governance pipeline guide
-- Legacy implementation tracker
-- Legacy POC backlog
-- Legacy architecture and stack inventory
-- Legacy onboarding contract design
-- Legacy demo runbook and architecture diagram
-- Legacy POC network configuration note
+- [Legacy governance pipeline guide](legacy-governance-pipeline-guide.md)
+- [Legacy implementation tracker](legacy-implementation-tracker.md)
+- [Legacy POC backlog](legacy-poc-backlog.md)
+- [Legacy architecture onboarding/provisioning design](legacy-architecture-onboarding-and-provisioning.md)
+- [Legacy stack contract inventory](legacy-stack-contract-inventory.md)
+- [Legacy onboarding contract design](legacy-onboarding-contract-design.md)
+- [Legacy demo runbook](legacy-demo-runbook.md)
+- [Legacy architecture diagram](legacy-demo-architecture.png)
+- [Legacy POC network design note](legacy-poc-networking.md)

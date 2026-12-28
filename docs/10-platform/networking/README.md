@@ -6,4 +6,4 @@ The historical POC network was coupled to `stacks/10-core` and `modules/hub-lz`.
 
 Platform owns the shared DRG/hub. Applications consume identifiers and attachment contracts; they do not create their own hub/DRG. Validate CIDRs, route propagation, NSGs/security lists, return paths and egress. A DRG provides routing, not firewall enforcement. Historical CIDRs and temporary rules are not production defaults.
 
-See [Application networking](../../../20-application/networking/README.md).
+See [Application networking](../../20-application/networking/README.md) and the [historical POC network note](../../60-reference/history/legacy-poc-networking.md).
