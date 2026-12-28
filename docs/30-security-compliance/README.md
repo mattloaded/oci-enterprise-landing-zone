@@ -9,4 +9,12 @@ Security validation is cross-cutting for Platform and Application Landing Zone c
 
 Objectives: detect unsafe configuration before approval, enforce organization-specific rules, publish actionable findings, distinguish blocking failures/warnings/exceptions and allow tools to be added without coupling them to individual infrastructure modules.
 
-All future scanners and policy engines remain Planned until configured, tested and enforced.
+## Current implementation
+
+- Checkov scans the six active OpenTofu stacks in report-only mode.
+- Gitleaks scans Git history in report-only mode.
+- Both workflows publish redacted/structured reports as short-retention workflow artifacts.
+- Neither scanner is part of the required `PR Validation Gate`; findings do not currently block merges.
+- OPA/Conftest, dependency/source scanning, and enforceable severity-based security gates remain Planned.
+
+See the individual capability pages for exact scope and limitations.
