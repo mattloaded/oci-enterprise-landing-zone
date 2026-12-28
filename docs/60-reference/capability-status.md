@@ -1,6 +1,6 @@
 # Capability status
 
-**Baseline:** repository branch `chore/workflow-consolidation`, 28 December 2026. OCI infrastructure cleanup was confirmed through OCI Resource Explorer. The dedicated backend compartment, Object Storage bucket and remote state are retained.
+**Baseline:** repository branch `main` at commit `716e681080b82858be7a73bf68984dfb2f94e10d` (28 December 2026). OCI infrastructure cleanup was confirmed through OCI Resource Explorer. The dedicated backend compartment, Object Storage bucket and remote state are retained.
 
 | Capability | Repository evidence | Status | Qualification |
 |---|---|---|---|

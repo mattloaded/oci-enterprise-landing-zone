@@ -1,6 +1,12 @@
 name: OCI Stack 15 - Compartments Plan
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "stacks/15-compartments/**"
+      - ".github/workflows/15-compartments-plan.yml"
   workflow_dispatch:
 
 permissions:
@@ -47,7 +53,7 @@ jobs:
   plan:
     name: Generate and Guard Stack 15 Plan
     needs: validate
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     defaults:
