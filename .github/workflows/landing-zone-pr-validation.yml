@@ -1,0 +1,102 @@
+name: OCI Landing Zone - Pull Request Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landing-zone-pr-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  opentofu-validation:
+    name: Validate OpenTofu Stack
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack:
+          - 15-compartments
+          - 16-application-compartments
+          - 20-governance
+          - 60-iam
+          - 65-app-iam
+          - 66-iam-policies
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.13.11"
+
+      - name: Validate JSON membership manifest
+        if: matrix.stack == '65-app-iam'
+        run: python3 -m json.tool stacks/65-app-iam/memberships.auto.tfvars.json > /dev/null
+
+      - name: Check OpenTofu formatting
+        working-directory: stacks/${{ matrix.stack }}
+        run: tofu fmt -check -recursive
+
+      - name: Initialize without remote backend
+        working-directory: stacks/${{ matrix.stack }}
+        run: tofu init -backend=false -input=false
+
+      - name: Validate OpenTofu configuration
+        working-directory: stacks/${{ matrix.stack }}
+        run: tofu validate
+
+  policy-validation:
+    name: Validate Governance Policy Rules
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install policy validation dependency
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
+
+      - name: Run Policy as Code tests
+        run: python scripts/validate_policies.py
+
+  pr-validation-gate:
+    name: PR Validation Gate
+    if: always()
+    needs:
+      - opentofu-validation
+      - policy-validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Require all validation jobs to pass
+        env:
+          OPENTOFU_RESULT: ${{ needs.opentofu-validation.result }}
+          POLICY_RESULT: ${{ needs.policy-validation.result }}
+        run: |
+          set -euo pipefail
+          echo "OpenTofu validation: ${OPENTOFU_RESULT}"
+          echo "Policy validation: ${POLICY_RESULT}"
+
+          if [[ "${OPENTOFU_RESULT}" != "success" || "${POLICY_RESULT}" != "success" ]]; then
+            echo "PR validation failed or was not completed."
+            exit 1
+          fi
+
+          echo "All pull request validation checks passed."
