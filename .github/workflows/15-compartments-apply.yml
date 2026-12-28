@@ -1,24 +1,32 @@
-name: OCI Core Landing Zone - Apply Approved Plan
+name: OCI Stack 15 - Compartments Apply
 
 on:
   workflow_dispatch:
     inputs:
       plan_run_id:
-        description: "GitHub Actions run ID of the successful 10-core plan"
+        description: "GitHub Actions run ID of the successful Stack 15 plan"
         required: true
         type: string
+      confirmation:
+        description: "Explicitly approve applying the reviewed plan"
+        required: true
+        type: choice
+        options:
+          - NO
+          - APPLY
+        default: NO
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: oci-10-core-approved-apply
+  group: oci-stack-15-compartments-approved-apply
   cancel-in-progress: false
 
 jobs:
   validate-plan:
-    name: Validate and Display Reviewed Core Plan
+    name: Validate and Display Reviewed Stack 15 Plan
     runs-on: ubuntu-latest
 
     defaults:
@@ -27,11 +35,21 @@ jobs:
 
     env:
       PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+      CONFIRMATION: ${{ inputs.confirmation }}
 
     outputs:
       head_sha: ${{ steps.source.outputs.head_sha }}
 
     steps:
+      - name: Validate explicit approval
+        run: |
+          set -euo pipefail
+
+          if [[ "$CONFIRMATION" != "APPLY" ]]; then
+            echo "Explicit APPLY confirmation is required."
+            exit 1
+          fi
+
       - name: Validate source plan run
         id: source
         env:
@@ -62,9 +80,9 @@ jobs:
           if [[ "$STATUS" != "completed" ||
                 "$CONCLUSION" != "success" ||
                 "$BRANCH" != "main" ||
-                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
-                "$WORKFLOW_PATH" != ".github/workflows/10-core-plan.yml" ]]; then
-            echo "Not a successful 10-core plan run on main."
+                "$EVENT" != "workflow_dispatch" ||
+                "$WORKFLOW_PATH" != ".github/workflows/15-compartments-plan.yml" ]]; then
+            echo "Not a successful Stack 15 plan run on main."
             exit 1
           fi
 
@@ -73,12 +91,13 @@ jobs:
             --jq '.object.sha')
 
           if [[ "$HEAD_SHA" != "$MAIN_SHA" ]]; then
-            echo "The plan is stale. Generate a fresh 10-core plan."
+            echo "The plan is stale. Generate a fresh Stack 15 plan."
             exit 1
           fi
 
           echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
-          echo "Validated 10-core plan run: $PLAN_RUN_ID"
+
+          echo "Validated Stack 15 plan run: $PLAN_RUN_ID"
           echo "Source commit: $HEAD_SHA"
 
       - name: Checkout exact plan source commit
@@ -86,28 +105,28 @@ jobs:
         with:
           ref: ${{ steps.source.outputs.head_sha }}
 
-      - name: Download reviewed Core plan
+      - name: Download reviewed Stack 15 plan
         uses: actions/download-artifact@v4
         with:
-          name: 10-core-plan-${{ inputs.plan_run_id }}
+          name: 15-compartments-plan-${{ inputs.plan_run_id }}
           run-id: ${{ inputs.plan_run_id }}
           github-token: ${{ github.token }}
-          path: stacks/10-core
+          path: stacks/15-compartments
 
       - name: Verify and display reviewed plan
-        working-directory: stacks/10-core
+        working-directory: stacks/15-compartments
         run: |
           set -euo pipefail
 
-          test -s 10-core.tfplan
-          test -s 10-core-plan.txt
+          test -s 15-compartments.tfplan
+          test -s 15-compartments-plan.txt
           test -s .terraform.lock.hcl
 
           echo "========================================"
-          echo "REVIEWED OCI CORE LANDING ZONE PLAN"
+          echo "REVIEWED STACK 15 COMPARTMENT PLAN"
           echo "========================================"
 
-          cat 10-core-plan.txt
+          cat 15-compartments-plan.txt
 
           echo "========================================"
           echo "Plan artifact verification passed."
@@ -115,13 +134,13 @@ jobs:
           echo "========================================"
 
   apply:
-    name: Apply Reviewed Core Landing Zone Plan
+    name: Apply Reviewed Stack 15 Plan
     needs: validate-plan
     runs-on: ubuntu-latest
 
     # Configure this GitHub Environment with required reviewers.
     environment:
-      name: 10-core-apply
+      name: 15-compartments-apply
       url: https://github.com/${{ github.repository }}/actions/runs/${{ inputs.plan_run_id }}
 
     defaults:
@@ -152,10 +171,10 @@ jobs:
           if [[ "$STATUS" != "completed" ||
                 "$CONCLUSION" != "success" ||
                 "$BRANCH" != "main" ||
-                ( "$EVENT" != "push" && "$EVENT" != "workflow_dispatch" ) ||
-                "$WORKFLOW_PATH" != ".github/workflows/10-core-plan.yml" ||
+                "$EVENT" != "workflow_dispatch" ||
+                "$WORKFLOW_PATH" != ".github/workflows/15-compartments-plan.yml" ||
                 "$HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
-            echo "The original 10-core plan is no longer valid."
+            echo "The original Stack 15 plan is no longer valid."
             exit 1
           fi
 
@@ -183,28 +202,86 @@ jobs:
       - name: Download exact reviewed plan
         uses: actions/download-artifact@v4
         with:
-          name: 10-core-plan-${{ inputs.plan_run_id }}
+          name: 15-compartments-plan-${{ inputs.plan_run_id }}
           run-id: ${{ inputs.plan_run_id }}
           github-token: ${{ github.token }}
-          path: stacks/10-core
+          path: stacks/15-compartments
+
 
       - name: Verify reviewed plan files
-        working-directory: stacks/10-core
+        working-directory: stacks/15-compartments
         run: |
           set -euo pipefail
 
-          test -s 10-core.tfplan
-          test -s 10-core-plan.txt
+          test -s 15-compartments.tfplan
+          test -s 15-compartments-plan.txt
+          test -s 15-compartments-plan.json
           test -s .terraform.lock.hcl
 
-          echo "Applying saved plan from run ${PLAN_RUN_ID}."
+          echo "Verified saved plan from run ${PLAN_RUN_ID}."
+
+      - name: Independently enforce Stack 15 plan safety
+        working-directory: stacks/15-compartments
+        env:
+          EXPECTED_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import json
+          import os
+          import sys
+
+          with open("15-compartments-plan.json", encoding="utf-8") as stream:
+              plan = json.load(stream)
+
+          expected = {
+              'oci_identity_compartment.environment["poc"]': "poc-cmp",
+              'oci_identity_compartment.environment["dev"]': "dev-cmp",
+              'oci_identity_compartment.environment["nonprod"]': "nonprod-cmp",
+              'oci_identity_compartment.environment["prod"]': "prod-cmp",
+          }
+
+          changes = [
+              item for item in plan.get("resource_changes", [])
+              if item.get("change", {}).get("actions") != ["no-op"]
+          ]
+
+          if len(changes) != 4:
+              sys.exit("SAFETY CHECK FAILED: expected exactly four changes.")
+
+          if {item.get("address") for item in changes} != set(expected):
+              sys.exit("SAFETY CHECK FAILED: unexpected resource addresses.")
+
+          for item in changes:
+              address = item["address"]
+              change = item["change"]
+              after = change.get("after") or {}
+
+              if change.get("actions") != ["create"]:
+                  sys.exit(f"SAFETY CHECK FAILED: unexpected actions for {address}.")
+
+              if after.get("name") != expected[address]:
+                  sys.exit(f"SAFETY CHECK FAILED: unexpected name for {address}.")
+
+              if after.get("compartment_id") != os.environ["EXPECTED_TENANCY_OCID"]:
+                  sys.exit(f"SAFETY CHECK FAILED: wrong parent tenancy for {address}.")
+
+              if change.get("before") is not None:
+                  sys.exit(f"SAFETY CHECK FAILED: prior resource exists for {address}.")
+
+              print(f"PASS: {address} -> {after['name']}")
+
+          print("PASS: exactly four expected compartment creations.")
+          PY
+
 
       - name: Configure OCI API authentication
         env:
           OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
           OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
           OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
-          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_REGION: ap-mumbai-1
           OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -212,14 +289,14 @@ jobs:
           test -n "$OCI_TENANCY_OCID"
           test -n "$OCI_USER_OCID"
           test -n "$OCI_FINGERPRINT"
-          test -n "$OCI_REGION"
           test -n "$OCI_API_PRIVATE_KEY"
 
-          mkdir -p "$HOME/.oci" "$RUNNER_TEMP"
+          mkdir -p "$HOME/.oci"
           chmod 700 "$HOME/.oci"
 
-          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$RUNNER_TEMP/oci_api_key.pem"
-          chmod 600 "$RUNNER_TEMP/oci_api_key.pem"
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" \
+            > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
 
           cat > "$HOME/.oci/config" <<EOF
           [DEFAULT]
@@ -227,60 +304,54 @@ jobs:
           user=$OCI_USER_OCID
           fingerprint=$OCI_FINGERPRINT
           region=$OCI_REGION
-          key_file=$RUNNER_TEMP/oci_api_key.pem
+          key_file=$HOME/.oci/oci_api_key.pem
           EOF
 
           chmod 600 "$HOME/.oci/config"
 
-      - name: Configure runner temporary paths
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/oci-core"
-          echo "TF_VAR_private_key_path=$RUNNER_TEMP/oci_api_key.pem" >> "$GITHUB_ENV"
-          echo "TF_VAR_nva_ssh_public_key=$RUNNER_TEMP/oci-core/oci_key.pub" >> "$GITHUB_ENV"
-
-      - name: Prepare NVA SSH public key
-        env:
-          NVA_SSH_PUBLIC_KEY: ${{ secrets.NVA_SSH_PUBLIC_KEY }}
-        run: |
-          set -euo pipefail
-          test -n "$NVA_SSH_PUBLIC_KEY"
-
-          mkdir -p "$RUNNER_TEMP/oci-core"
-          printf '%s\n' "$NVA_SSH_PUBLIC_KEY" > "$RUNNER_TEMP/oci-core/oci_key.pub"
-          chmod 644 "$RUNNER_TEMP/oci-core/oci_key.pub"
-          ssh-keygen -l -f "$RUNNER_TEMP/oci-core/oci_key.pub" >/dev/null
-
-          echo "NVA SSH public key prepared and validated."
-
       - name: Initialize existing remote state
+        working-directory: stacks/15-compartments
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
           AWS_EC2_METADATA_DISABLED: "true"
-          AWS_DEFAULT_REGION: ${{ secrets.OCI_REGION }}
-        working-directory: stacks/10-core
-        run: tofu init -input=false -lockfile=readonly
-
-      - name: Apply exact reviewed Core Landing Zone plan
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
-          AWS_EC2_METADATA_DISABLED: "true"
-          AWS_DEFAULT_REGION: ${{ secrets.OCI_REGION }}
-          TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
-          TF_VAR_user_ocid: ${{ secrets.OCI_USER_OCID }}
-          TF_VAR_fingerprint: ${{ secrets.OCI_FINGERPRINT }}
-          TF_VAR_region: ${{ secrets.OCI_REGION }}
-          TF_VAR_network_admin_email_endpoints: ${{ secrets.NETWORK_ADMIN_EMAIL_ENDPOINTS }}
-          TF_VAR_security_admin_email_endpoints: ${{ secrets.SECURITY_ADMIN_EMAIL_ENDPOINTS }}
-        working-directory: stacks/10-core
+          AWS_DEFAULT_REGION: ap-mumbai-1
         run: |
           set -euo pipefail
+
+          tofu init \
+            -input=false \
+            -lockfile=readonly
+
+      - name: Apply exact reviewed Stack 15 plan
+        working-directory: stacks/15-compartments
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_DEFAULT_REGION: ap-mumbai-1
+          TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+          TF_VAR_enable_delete: "false"
+        run: |
+          set -euo pipefail
+
+          echo "Applying saved Stack 15 plan from run ${PLAN_RUN_ID}."
 
           tofu apply \
             -input=false \
             -lock-timeout=5m \
-            10-core.tfplan
+            15-compartments.tfplan
 
-          echo "Core Landing Zone apply completed successfully."
+          echo "Stack 15 apply completed successfully."
+
+      - name: Publish apply summary
+        if: success()
+        run: |
+          {
+            echo "## Stack 15 apply completed"
+            echo
+            echo "- Plan run: ${PLAN_RUN_ID}"
+            echo "- Source commit: ${EXPECTED_HEAD_SHA}"
+            echo "- Applied artifact: 15-compartments-plan-${PLAN_RUN_ID}"
+            echo "- Applied saved plan only: yes"
+          } >> "$GITHUB_STEP_SUMMARY"
