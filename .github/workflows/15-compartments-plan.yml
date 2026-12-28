@@ -1,0 +1,233 @@
+name: OCI Stack 15 - Compartments Plan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-stack-15-compartments-plan
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Stack 15
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.13.11"
+
+      - name: Generate Linux provider checksum
+        working-directory: stacks/15-compartments
+        run: tofu providers lock -platform=linux_amd64
+
+      - name: Check OpenTofu formatting
+        working-directory: stacks/15-compartments
+        run: tofu fmt -check
+
+      - name: Initialize without remote backend
+        working-directory: stacks/15-compartments
+        run: tofu init -backend=false -input=false
+
+      - name: Validate OpenTofu configuration
+        working-directory: stacks/15-compartments
+        run: tofu validate
+
+  plan:
+    name: Generate and Guard Stack 15 Plan
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_OBJECT_STORAGE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_OBJECT_STORAGE_SECRET_KEY }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_DEFAULT_REGION: ap-mumbai-1
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+      TF_VAR_enable_delete: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.13.11"
+
+      - name: Generate Linux provider checksum
+        working-directory: stacks/15-compartments
+        run: tofu providers lock -platform=linux_amd64
+
+      - name: Configure OCI API authentication
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ap-mumbai-1
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.oci"
+          chmod 700 "$HOME/.oci"
+
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          tenancy=$OCI_TENANCY_OCID
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Initialize existing remote state
+        working-directory: stacks/15-compartments
+        run: tofu init -input=false
+
+      - name: Validate initialized configuration
+        working-directory: stacks/15-compartments
+        run: tofu validate
+
+      - name: Generate saved Stack 15 plan
+        working-directory: stacks/15-compartments
+        run: |
+          set -euo pipefail
+
+          tofu plan \
+            -input=false \
+            -no-color \
+            -lock-timeout=5m \
+            -out=15-compartments.tfplan
+
+          tofu show -no-color 15-compartments.tfplan \
+            | tee 15-compartments-plan.txt
+
+          tofu show -json 15-compartments.tfplan \
+            > 15-compartments-plan.json
+
+      - name: Enforce exact four-compartment creation plan
+        working-directory: stacks/15-compartments
+        env:
+          EXPECTED_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import json
+          import os
+          import sys
+
+          with open("15-compartments-plan.json", encoding="utf-8") as stream:
+              plan = json.load(stream)
+
+          tenancy_ocid = os.environ["EXPECTED_TENANCY_OCID"]
+
+          expected = {
+              'oci_identity_compartment.environment["poc"]': "poc-cmp",
+              'oci_identity_compartment.environment["dev"]': "dev-cmp",
+              'oci_identity_compartment.environment["nonprod"]': "nonprod-cmp",
+              'oci_identity_compartment.environment["prod"]': "prod-cmp",
+          }
+
+          changes = [
+              item for item in plan.get("resource_changes", [])
+              if item.get("change", {}).get("actions") != ["no-op"]
+          ]
+
+          if len(changes) != 4:
+              sys.exit(
+                  "SAFETY CHECK FAILED: expected exactly four changed resources; "
+                  f"found {len(changes)}."
+              )
+
+          actual_addresses = {item.get("address") for item in changes}
+
+          if actual_addresses != set(expected):
+              sys.exit(
+                  "SAFETY CHECK FAILED: resource addresses do not match the "
+                  f"four expected environment compartments. Found: "
+                  f"{sorted(actual_addresses)}"
+              )
+
+          for item in changes:
+              address = item["address"]
+              change = item["change"]
+              after = change.get("after") or {}
+
+              if change.get("actions") != ["create"]:
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: {address} has actions "
+                      f"{change.get('actions')}; expected ['create']."
+                  )
+
+              if after.get("name") != expected[address]:
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: unexpected name for {address}: "
+                      f"{after.get('name')}."
+                  )
+
+              if after.get("compartment_id") != tenancy_ocid:
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: {address} is not configured "
+                      "under the expected tenancy."
+                  )
+
+              if change.get("before") is not None:
+                  sys.exit(
+                      f"SAFETY CHECK FAILED: {address} unexpectedly has "
+                      "a prior resource value."
+                  )
+
+              print(f"PASS: {address} will create {after['name']}")
+
+          print(
+              "PASS: exactly four expected compartment creations; "
+              "no updates, replacements, or deletions."
+          )
+          PY
+
+      - name: Upload reviewed Stack 15 plan
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 15-compartments-plan-${{ github.run_id }}
+          path: |
+            stacks/15-compartments/15-compartments.tfplan
+            stacks/15-compartments/15-compartments-plan.txt
+            stacks/15-compartments/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 3
+
+      - name: Add plan summary
+        if: success()
+        run: |
+          {
+            echo "## Stack 15 plan completed"
+            echo
+            echo "- Safety guard: passed"
+            echo "- Expected changes: four environment compartment creations"
+            echo "- Apply: not performed"
+            echo "- Artifact: 15-compartments-plan-${GITHUB_RUN_ID}"
+          } >> "$GITHUB_STEP_SUMMARY"
