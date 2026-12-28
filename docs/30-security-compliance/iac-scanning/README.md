@@ -1,20 +1,29 @@
 # Infrastructure as Code scanning
 
 ## Objective
-Scan Terraform/OpenTofu configuration and, where supported, generated plans for insecure or non-compliant infrastructure patterns before approval and apply.
 
-## Candidate tooling
-Checkov is the initial candidate. Verify current Checkov support for the OpenTofu/provider constructs used here before adoption. Evaluate alternatives if coverage, false positives, licensing or maintenance are unsuitable.
+Scan Terraform/OpenTofu configuration for insecure or non-compliant infrastructure patterns before approval and apply.
 
-## Proposed integration
-1. Pin scanner version.
-2. Run on PRs for changed IaC and relevant module dependencies.
-3. Scan the full relevant stack where cross-file context is required.
-4. Publish SARIF or another supported report and a PR summary.
-5. Block agreed critical/high findings; initially report lower severities.
-6. Add custom checks for OCI-specific requirements not covered by built-in rules.
-7. Re-run checks before plan approval where needed.
+## Current pilot: Checkov
+
+The repository now runs Checkov `3.4.18` in `.github/workflows/security-observations.yml`.
+
+- Scans the active stacks: 15, 16, 20, 60, 65 and 66.
+- Uses the Terraform framework to inspect the OpenTofu configuration.
+- Runs on pull requests to `main`, pushes to `main`, and manual dispatch.
+- Writes one JSON report per stack and uploads the reports as a workflow artifact retained for seven days.
+- Uses report-only (`--soft-fail`) behavior: findings are visible but do not fail the scan job or the required PR gate.
+
+The historical Stack 10 POC and Stack 70 placeholder are intentionally excluded. This pilot does not claim complete coverage of generated plans, remote modules or every OCI-specific control.
+
+## Next steps
+
+1. Review findings and classify false positives, accepted risks and actionable gaps.
+2. Verify Checkov coverage for the provider resources and OpenTofu constructs used by each active stack.
+3. Add custom checks for OCI-specific requirements not covered by built-in policies.
+4. Decide severity thresholds and exception handling with owners and expiry dates.
+5. Consider plan scanning and enforcement only after the baseline is understood.
 
 A scanner does not replace `tofu fmt`, `tofu validate`, plan review, OCI IAM policy validation or runtime verification. Avoid global suppressions; document accepted risks with owner, rationale, scope and expiry.
 
-**Status:** Planned; Checkov or equivalent is not integrated into the active pipeline.
+**Status:** Observational pilot implemented; blocking enforcement is Planned.
