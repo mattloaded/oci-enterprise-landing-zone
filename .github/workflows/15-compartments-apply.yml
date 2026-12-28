@@ -207,6 +207,7 @@ jobs:
           github-token: ${{ github.token }}
           path: stacks/15-compartments
 
+
       - name: Verify reviewed plan files
         working-directory: stacks/15-compartments
         run: |
@@ -214,9 +215,66 @@ jobs:
 
           test -s 15-compartments.tfplan
           test -s 15-compartments-plan.txt
+          test -s 15-compartments-plan.json
           test -s .terraform.lock.hcl
 
           echo "Verified saved plan from run ${PLAN_RUN_ID}."
+
+      - name: Independently enforce Stack 15 plan safety
+        working-directory: stacks/15-compartments
+        env:
+          EXPECTED_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import json
+          import os
+          import sys
+
+          with open("15-compartments-plan.json", encoding="utf-8") as stream:
+              plan = json.load(stream)
+
+          expected = {
+              'oci_identity_compartment.environment["poc"]': "poc-cmp",
+              'oci_identity_compartment.environment["dev"]': "dev-cmp",
+              'oci_identity_compartment.environment["nonprod"]': "nonprod-cmp",
+              'oci_identity_compartment.environment["prod"]': "prod-cmp",
+          }
+
+          changes = [
+              item for item in plan.get("resource_changes", [])
+              if item.get("change", {}).get("actions") != ["no-op"]
+          ]
+
+          if len(changes) != 4:
+              sys.exit("SAFETY CHECK FAILED: expected exactly four changes.")
+
+          if {item.get("address") for item in changes} != set(expected):
+              sys.exit("SAFETY CHECK FAILED: unexpected resource addresses.")
+
+          for item in changes:
+              address = item["address"]
+              change = item["change"]
+              after = change.get("after") or {}
+
+              if change.get("actions") != ["create"]:
+                  sys.exit(f"SAFETY CHECK FAILED: unexpected actions for {address}.")
+
+              if after.get("name") != expected[address]:
+                  sys.exit(f"SAFETY CHECK FAILED: unexpected name for {address}.")
+
+              if after.get("compartment_id") != os.environ["EXPECTED_TENANCY_OCID"]:
+                  sys.exit(f"SAFETY CHECK FAILED: wrong parent tenancy for {address}.")
+
+              if change.get("before") is not None:
+                  sys.exit(f"SAFETY CHECK FAILED: prior resource exists for {address}.")
+
+              print(f"PASS: {address} -> {after['name']}")
+
+          print("PASS: exactly four expected compartment creations.")
+          PY
+
 
       - name: Configure OCI API authentication
         env:

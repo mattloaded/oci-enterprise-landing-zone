@@ -216,6 +216,7 @@ jobs:
           path: |
             stacks/15-compartments/15-compartments.tfplan
             stacks/15-compartments/15-compartments-plan.txt
+            stacks/15-compartments/15-compartments-plan.json
             stacks/15-compartments/.terraform.lock.hcl
           include-hidden-files: true
           retention-days: 3
